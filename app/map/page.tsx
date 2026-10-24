@@ -2,7 +2,8 @@
 
 import { useRouter } from "next/navigation";
 import { NeedJobs } from "@/components/NeedJobs";
-import { Button, ButtonLink, Card } from "@/components/ui";
+import { Button, ButtonLink } from "@/components/ui";
+import { Roadmap } from "@/components/Roadmap";
 import { Loading } from "@/components/Loading";
 import { stageLabels } from "@/lib/options";
 import { useStore } from "@/lib/store";
@@ -48,31 +49,7 @@ export default function AdventureMap() {
         </p>
       )}
 
-      <ol className="grid gap-4 md:grid-cols-4">
-        {selected.roadmap.map((stage, i) => {
-          // The first stage is always the student's own grade.
-          const current = !stale && profile.grade !== null && i === 0;
-          return (
-            <li key={stage.grade} className="relative">
-              <Card className={`h-full space-y-3 ${current ? "border-orange-400 ring-4 ring-orange-200" : ""}`}>
-                <div className="flex items-center justify-between">
-                  <h2 className="text-2xl font-black text-violet-900">{stage.grade}</h2>
-                  {current && (
-                    <span className="rounded-full bg-orange-500 px-2 py-0.5 text-sm font-extrabold text-white">
-                      You are here
-                    </span>
-                  )}
-                </div>
-                <p className="text-lg font-bold">📚 {stage.subjects}</p>
-                <p className="rounded-xl bg-sky-50 p-2 text-lg font-semibold">🧪 {stage.tryIt}</p>
-                <p className="rounded-xl bg-amber-50 p-2 text-lg font-extrabold text-amber-900">
-                  ⭐ {i === selected.roadmap.length - 1 ? "Next goal" : "Mission"}: {stage.mission}
-                </p>
-              </Card>
-            </li>
-          );
-        })}
-      </ol>
+      <Roadmap stages={selected.roadmap} highlightFirst={!stale && profile.grade !== null} />
 
       <div className="flex justify-center gap-3">
         <Button variant="secondary" onClick={() => router.push("/jobs")}>
