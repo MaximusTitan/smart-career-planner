@@ -3,6 +3,7 @@ import { generateText, Output } from "ai";
 import { z } from "zod";
 import { aiConfigured, KID_RULES, MODEL, profileSummary } from "@/lib/ai";
 import { matchCareers } from "@/lib/catalog";
+import { stageLabels } from "@/lib/options";
 import type { Career, Profile } from "@/lib/types";
 
 const profileSchema = z.object({
@@ -47,7 +48,7 @@ const detailSchema = z.object({
   roadmap: z
     .array(
       z.object({
-        grade: z.enum(["Grade 4", "Grade 5", "Grade 6", "Grade 7+"]),
+        grade: z.string().describe("the stage name exactly as given in the prompt"),
         subjects: z.string().describe("subjects to focus on, e.g. Maths and Art"),
         tryIt: z.string().describe("one fun thing to try, max 8 words"),
         mission: z.string().describe("a small mission, max 6 words"),
@@ -58,6 +59,7 @@ const detailSchema = z.object({
 
 async function generateCareers(profile: Profile): Promise<Career[]> {
   const summary = profileSummary(profile);
+  const labels = stageLabels(profile.grade);
 
   const { output: list } = await generateText({
     model: MODEL,
@@ -78,11 +80,12 @@ ${summary}`,
         output: Output.object({ schema: detailSchema }),
         system: KID_RULES,
         prompt: `Write the details for the career "${c.title}" for this student. Use simple words that suit their grade.
-The four roadmap stages are Grade 4, Grade 5, Grade 6 and Grade 7+, each with a fun thing to try and a small mission.
+The four roadmap stages, in order, are: ${labels.join(", ")}. The first stage is what to do now, and each later stage builds toward the job. Give each stage a fun thing to try and a small mission that fit that stage's age.
 
 ${summary}`,
       });
-      return { ...c, ...output };
+      // Keep the stage names exactly as the map expects them, whatever the model wrote.
+      return { ...c, ...output, roadmap: output.roadmap.map((s, i) => ({ ...s, grade: labels[i] ?? s.grade })) };
     }),
   );
 

@@ -4,14 +4,19 @@ import { useRouter } from "next/navigation";
 import { NeedJobs } from "@/components/NeedJobs";
 import { Button, ButtonLink, Card } from "@/components/ui";
 import { Loading } from "@/components/Loading";
+import { stageLabels } from "@/lib/options";
 import { useStore } from "@/lib/store";
 
 export default function AdventureMap() {
   const router = useRouter();
-  const { ready, selected, profile } = useStore();
+  const { ready, selected, profile, findJobs, loading, error } = useStore();
 
   if (!ready) return <Loading />;
   if (!selected) return <NeedJobs />;
+
+  // A map made for a different grade (older saved jobs, or the grade changed) needs a refresh.
+  const wanted = stageLabels(profile.grade);
+  const stale = selected.roadmap.some((s, i) => s.grade !== wanted[i]);
 
   return (
     <div className="space-y-6">
@@ -27,11 +32,26 @@ export default function AdventureMap() {
         </ButtonLink>
       </div>
 
+      {stale && (
+        <div role="status" className="flex flex-wrap items-center justify-between gap-3 rounded-3xl bg-amber-100 p-4">
+          <p className="text-lg font-bold text-amber-900">
+            This map was made for a different grade. Want a fresh one for Grade {profile.grade}?
+          </p>
+          <Button onClick={() => findJobs()} disabled={loading}>
+            {loading ? "Ollie is thinking…" : "Update my map ✨"}
+          </Button>
+        </div>
+      )}
+      {error && (
+        <p role="alert" className="rounded-2xl bg-red-100 p-3 text-lg font-bold text-red-800">
+          {error}
+        </p>
+      )}
+
       <ol className="grid gap-4 md:grid-cols-4">
         {selected.roadmap.map((stage, i) => {
-          const current =
-            profile.grade !== null &&
-            stage.grade === (profile.grade >= 7 ? "Grade 7+" : `Grade ${Math.max(profile.grade, 4)}`);
+          // The first stage is always the student's own grade.
+          const current = !stale && profile.grade !== null && i === 0;
           return (
             <li key={stage.grade} className="relative">
               <Card className={`h-full space-y-3 ${current ? "border-orange-400 ring-4 ring-orange-200" : ""}`}>

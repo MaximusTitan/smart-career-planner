@@ -1,13 +1,11 @@
 import type { Career, Fit, Profile, Stage } from "./types";
-import { profileTags } from "./options";
+import { profileTags, stageLabels } from "./options";
 
 type Entry = Omit<Career, "whyFit" | "fit" | "roadmap"> & {
   tags: string[];
   /** [subjects, try it, mission] for Grade 4, 5, 6, 7+ */
   road: [string, string, string][];
 };
-
-const GRADES = ["Grade 4", "Grade 5", "Grade 6", "Grade 7+"];
 
 const CATALOG: Entry[] = [
   {
@@ -206,11 +204,12 @@ function joinWords(words: string[]) {
   return `${words.slice(0, -1).join(", ")} and ${words[words.length - 1]}`;
 }
 
-function toCareer(e: Entry, fit: Fit, matched: string[]): Career {
+function toCareer(e: Entry, fit: Fit, matched: string[], grade: number | null = null): Career {
+  const labels = stageLabels(grade);
   const { tags: _tags, road, ...rest } = e;
   void _tags;
   const roadmap: Stage[] = road.map(([subjects, tryIt, mission], i) => ({
-    grade: GRADES[i], subjects, tryIt, mission,
+    grade: labels[i], subjects, tryIt, mission,
   }));
   const likes = joinWords(matched.slice(0, 3).map((t) => TAG_WORDS[t] ?? t));
   return {
@@ -242,7 +241,7 @@ export function matchCareers(profile: Profile, count = 8): Career[] {
   return scored.slice(0, count).map(({ e, score, matched }) => {
     const ratio = score / top;
     const fit: Fit = ratio >= 0.8 ? "great" : ratio >= 0.5 ? "good" : "maybe";
-    return toCareer(e, fit, matched);
+    return toCareer(e, fit, matched, profile.grade);
   });
 }
 

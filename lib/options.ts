@@ -51,6 +51,21 @@ export const GOOD_AT: Option[] = [
 
 export const GRADES = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
 
+/**
+ * The four stages of the adventure map, starting at the student's own grade.
+ * Grade 4 gives Grade 4, 5, 6, 7+; Grade 10 gives Grade 10, 11, 12, After school;
+ * Grade 12 gives Grade 12, After school, First job, Your career.
+ */
+export function stageLabels(grade: number | null): string[] {
+  const start = grade ?? 4;
+  const labels: string[] = [];
+  for (let n = start; n <= 12 && labels.length < 3; n++) labels.push(`Grade ${n}`);
+  const tail = ["After school", "First job", "Your career"];
+  if (labels.length === 3 && start + 3 <= 12) labels.push(`Grade ${start + 3}+`);
+  for (const t of tail) if (labels.length < 4) labels.push(t);
+  return labels;
+}
+
 export type QuizQuestion = {
   question: string;
   options: Option[];
