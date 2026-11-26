@@ -44,7 +44,12 @@ export type Profile = {
 };
 
 /** One exchange on the home screen: what the student said and what the bot answered. */
-export type ChatTurn = { user: string; bot?: Partial<GuideTurn> };
+export type ChatTurn = {
+  user: string;
+  bot?: Partial<GuideTurn>;
+  /** The complete roadmap drawn for this turn, when the student asked for one. */
+  plan?: Career;
+};
 
 export type ChatMessage = { role: "user" | "assistant"; content: string };
 

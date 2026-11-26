@@ -9,7 +9,7 @@ const planSchema = z.object({
   careerTitle: z.string().max(60),
   careerEmoji: z.string().max(8),
   loves: z.array(z.string().max(40)).max(12),
-  missions: z.array(z.string().max(120)).max(5),
+  missions: z.array(z.string().max(120)).max(8),
 });
 
 // Creates a read-only plan that family or teachers can open from a private link.

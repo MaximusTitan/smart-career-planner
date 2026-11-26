@@ -3,6 +3,7 @@
 import { parsePartialJson } from "ai";
 import { useEffect, useRef, useState } from "react";
 import { Ollie } from "@/components/Ollie";
+import { Roadmap } from "@/components/Roadmap";
 import { Button } from "@/components/ui";
 import { authHeaders } from "@/lib/auth-headers";
 import type { GuidePreview, GuideTurn } from "@/lib/guide";
@@ -19,7 +20,7 @@ function goalContext(goal: Career | undefined, done: string[]) {
   return {
     title: goal.title.slice(0, 80),
     mission: missions.find((m) => !done.includes(m)) ?? null,
-    done: missions.filter((m) => done.includes(m)),
+    done: missions.filter((m) => done.includes(m)).slice(0, 8),
   };
 }
 
@@ -34,6 +35,7 @@ function forServer(turns: Turn[]) {
         question: (t.bot.question ?? "").slice(0, 300),
         options: (t.bot.options ?? []).slice(0, 4).map((o) => o.title.slice(0, 80)),
         preview: t.bot.preview?.title.slice(0, 80) ?? null,
+        roadmap: t.plan?.title.slice(0, 80) ?? null,
       },
     }),
   }));
@@ -53,7 +55,8 @@ export function Guide({
   const [failed, setFailed] = useState(false);
   const [input, setInput] = useState("");
   const [picked, setPicked] = useState<string | null>(null);
-  const [needGrade, setNeedGrade] = useState<Partial<GuidePreview> | null>(null);
+  // Holds what to do once the student says which grade they are in.
+  const [needGrade, setNeedGrade] = useState<((grade: number) => void) | null>(null);
   const [building, setBuilding] = useState<string | null>(null);
   const [goalFailed, setGoalFailed] = useState(false);
   const [confirmRestart, setConfirmRestart] = useState(false);
@@ -64,7 +67,7 @@ export function Guide({
   // Bring the newest exchange to the top of the chat when it starts, and again when the reply is complete.
   useEffect(() => {
     if (latest.current) list.current?.scrollTo({ top: latest.current.offsetTop, behavior: "smooth" });
-  }, [turns.length, busy]);
+  }, [turns.length, busy, building]);
 
   /** Asks the bot to answer the last turn. "now" carries a goal or finished mission not yet in saved state. */
   async function ask(history: Turn[], now: { goal?: Career; done?: string[]; grade?: number } = {}) {
@@ -100,7 +103,14 @@ export function Guide({
       }
       if (!bot.question) throw new Error("guide reply was incomplete");
       // Only finished turns are saved, so coming back never restores half an answer.
-      saveGuide([...history.slice(0, -1), { user: history[history.length - 1].user, bot }]);
+      const finished = [...history.slice(0, -1), { user: history[history.length - 1].user, bot }];
+      saveGuide(finished);
+      // The reply can ask the app to draw a roadmap, save a goal, or both.
+      const current = (now.goal ?? goal)?.title;
+      if (bot.roadmap || (bot.setGoal && bot.setGoal !== current)) {
+        const index = finished.length - 1;
+        withGrade(now.grade ?? profile.grade, (grade) => void carryOut(finished, index, grade));
+      }
     } catch (error) {
       console.error(error);
       setTurns(history);
@@ -115,14 +125,20 @@ export function Guide({
     if (!user || locked) return;
     setInput("");
     setPicked(null);
+    setNeedGrade(null);
     setConfirmRestart(false);
     // A turn that never got an answer is replaced, so the history stays tidy.
     void ask([...turns.filter((t) => t.bot), { user }], now);
   }
 
-  /** Writes the missions for a career, makes it the goal and lets the bot take it from there. */
-  async function makeGoal(career: Partial<GuidePreview>, grade: number) {
-    if (!career.title || locked) return;
+  /** Roadmaps depend on the grade, so asks for it first if the app doesn't know it. */
+  function withGrade(grade: number | null, run: (grade: number) => void) {
+    if (grade === null) setNeedGrade(() => run);
+    else run(grade);
+  }
+
+  /** Writes the complete roadmap for a career. Returns null if that fails. */
+  async function draw(career: { title: string; emoji?: string; tagline?: string }, grade: number) {
     setBuilding(career.title);
     setGoalFailed(false);
     try {
@@ -137,23 +153,48 @@ export function Guide({
           grade,
         }),
       });
-      if (!res.ok) throw new Error(`goal request failed: ${res.status}`);
-      const { goal: next } = (await res.json()) as { goal: Career };
-      adoptGoal(next);
-      setBuilding(null);
-      setPicked(next.title);
-      void ask([...turns.filter((t) => t.bot), { user: `🎯 I made ${next.title} my goal!` }], { goal: next, grade });
+      if (!res.ok) throw new Error(`roadmap request failed: ${res.status}`);
+      return ((await res.json()) as { goal: Career }).goal;
     } catch (error) {
       console.error(error);
-      setBuilding(null);
       setGoalFailed(true);
+      return null;
+    } finally {
+      setBuilding(null);
     }
   }
 
+  /** Does what a reply asked for: shows the roadmap under that turn, saves the goal, or both. */
+  async function carryOut(history: Turn[], index: number, grade: number) {
+    const { roadmap, setGoal } = history[index]?.bot ?? {};
+    const title = setGoal || roadmap;
+    if (!title) return;
+    const preview = history.find((t) => t.bot?.preview?.title === title)?.bot?.preview;
+    const drawn = history.find((t) => t.plan?.title === title)?.plan ?? (goal?.title === title ? goal : undefined);
+    const plan = drawn ?? (await draw({ ...preview, title }, grade));
+    if (!plan) return;
+    if (setGoal) adoptGoal(plan);
+    if (roadmap) {
+      const next = history.map((t, i) => (i === index ? { ...t, plan } : t));
+      setTurns(next);
+      saveGuide(next);
+    }
+  }
+
+  /** Makes a career the goal (drawing its roadmap if needed) and lets the bot take it from there. */
+  async function makeGoal(career: Partial<GuidePreview>, grade: number) {
+    const { title } = career;
+    if (!title || locked) return;
+    const drawn = turns.find((t) => t.plan?.title === title)?.plan;
+    const next = drawn ?? (await draw({ ...career, title }, grade));
+    if (!next) return;
+    adoptGoal(next);
+    setPicked(next.title);
+    void ask([...turns.filter((t) => t.bot), { user: `🎯 I made ${next.title} my goal!` }], { goal: next, grade });
+  }
+
   function chooseGoal(career: Partial<GuidePreview>) {
-    // The missions depend on the grade, so ask for it first if the app doesn't know it.
-    if (profile.grade === null) setNeedGrade(career);
-    else void makeGoal(career, profile.grade);
+    withGrade(profile.grade, (grade) => void makeGoal(career, grade));
   }
 
   function finishMission(mission: string) {
@@ -293,6 +334,34 @@ export function Guide({
                         </ol>
                       )}
 
+                      {t.plan ? (
+                        <section aria-label={`Roadmap to ${t.plan.title}`} className="animate-rise space-y-3">
+                          <h3 className="text-2xl font-black text-violet-950">
+                            🗺️ Your roadmap: {t.plan.emoji} {t.plan.title}
+                          </h3>
+                          <Roadmap stages={t.plan.roadmap} done={doneMissions} highlightFirst compact />
+                          {goal?.title === t.plan.title ? (
+                            <p className="text-lg font-black text-emerald-800">🎯 This is your goal</p>
+                          ) : (
+                            <Button variant="success" disabled={locked} onClick={() => chooseGoal(t.plan!)}>
+                              🎯 Make this my goal
+                            </Button>
+                          )}
+                        </section>
+                      ) : (
+                        // Shown if drawing failed or was interrupted, so the roadmap can still be opened.
+                        t.bot?.roadmap &&
+                        !locked &&
+                        !needGrade && (
+                          <Button
+                            variant="secondary"
+                            onClick={() => withGrade(profile.grade, (grade) => void carryOut(turns, i, grade))}
+                          >
+                            🗺️ Show my roadmap
+                          </Button>
+                        )
+                      )}
+
                       {(t.bot?.options?.length ?? 0) > 0 && (
                         <ul className="grid gap-2">
                           {t.bot!.options!.map((o, j) => (
@@ -381,7 +450,7 @@ export function Guide({
                   onClick={() => {
                     updateProfile({ grade: g });
                     setNeedGrade(null);
-                    void makeGoal(needGrade, g);
+                    needGrade(g);
                   }}
                   className="size-10 rounded-full border-2 border-violet-300 text-lg font-black text-violet-800 hover:bg-violet-600 hover:text-white"
                 >
@@ -398,7 +467,7 @@ export function Guide({
         )}
         {goalFailed && (
           <p role="alert" className="rounded-2xl bg-red-100 p-3 text-lg font-bold text-red-800">
-            Ollie couldn&apos;t draw that map. Tap the goal button to try again.
+            Ollie couldn&apos;t draw that map. Tap the button to try again.
           </p>
         )}
 

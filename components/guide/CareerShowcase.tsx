@@ -114,9 +114,9 @@ export function CareerShowcase({
                 variant="secondary"
                 className="!px-4 !py-2 text-base"
                 disabled={disabled}
-                onClick={() => onReply(`😍 ${career.title} looks exciting!`)}
+                onClick={() => onReply(`🗺️ Show me the complete roadmap to become: ${career.title}`)}
               >
-                😍 Tell me more
+                🗺️ Show the roadmap
               </Button>
               <Button
                 variant="ghost"

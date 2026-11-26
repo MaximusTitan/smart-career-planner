@@ -14,6 +14,14 @@ const turnSchema = z.object({
   steps: z
     .array(z.string())
     .describe("only when asked for help with a mission: 3 tiny steps in order; otherwise empty"),
+  roadmap: z
+    .string()
+    .nullable()
+    .describe("job title to draw the complete roadmap for, only when the student asks for it; otherwise null"),
+  setGoal: z
+    .string()
+    .nullable()
+    .describe("job title to save as their goal, only when they say yes to making it their goal; otherwise null"),
   question: z.string().describe("exactly one short question that moves the conversation forward"),
   choices: z.array(z.string()).describe("2-4 tap answers to the question, max 6 words each, starting with an emoji"),
   options: z
@@ -67,6 +75,7 @@ const history = z.object({
       question: z.string().max(300),
       options: z.array(z.string().max(80)).max(4),
       preview: z.string().max(80).nullable(),
+      roadmap: z.string().max(80).nullable().optional(),
     })
     .optional(),
 });
@@ -79,7 +88,7 @@ export const guideRequestSchema = z.object({
     .object({
       title: z.string().max(80),
       mission: z.string().max(200).nullable(),
-      done: z.array(z.string().max(200)).max(4),
+      done: z.array(z.string().max(200)).max(8),
     })
     .optional(),
 });
@@ -98,6 +107,14 @@ Reveal things gradually:
 - If they dislike something, learn why in one question and use it to reveal better options.
 - If their grade is unknown, ask for it naturally within the first few turns.
 Do not repeat a question you already asked.
+
+Roadmaps:
+- When they ask for a roadmap, path, plan or steps, or how to become something, set "roadmap" to that job title. Use the exact title of a career you previewed if it is that one. The app then draws the full roadmap right under your reply.
+- In that turn, say in one sentence that here is their roadmap. Do not ask whether they want it and do not list the steps yourself. Your question is about what comes after seeing it, such as making it their goal.
+- If they have not named any job yet, ask which one instead, and leave "roadmap" null.
+- The app asks for their grade itself if it needs it, so do not ask for the grade in a roadmap turn.
+
+When they say, in words or by tapping an answer, that a job should be their goal, set "setGoal" to its exact title. The app saves it and shows the first mission at the top of the screen, so cheer and point them there. Never say a goal is saved without setting "setGoal".
 
 When the student has a goal, guide them through its missions:
 - When they have just set a goal, cheer and offer to start the current mission.

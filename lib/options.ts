@@ -66,6 +66,20 @@ export function stageLabels(grade: number | null): string[] {
   return labels;
 }
 
+/**
+ * The stages of a complete roadmap, from the student's grade all the way to the job.
+ * Grade 4 gives Grade 4, Grades 5–8, Grades 9–12, After school, First job, Your career.
+ */
+export function fullStageLabels(grade: number): string[] {
+  const labels = [`Grade ${grade}`];
+  if (grade < 8) labels.push(grade === 7 ? "Grade 8" : `Grades ${grade + 1}–8`);
+  if (grade < 12) {
+    const start = Math.max(grade + 1, 9);
+    labels.push(start === 12 ? "Grade 12" : `Grades ${start}–12`);
+  }
+  return [...labels, "After school", "First job", "Your career"];
+}
+
 export type QuizQuestion = {
   question: string;
   options: Option[];
