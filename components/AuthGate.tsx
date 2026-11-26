@@ -34,7 +34,8 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
   return (
     <>
       {children}
-      {status === "user" && <ChatWidget />}
+      {/* On the home screen the whole page is the conversation, so no second chat button. */}
+      {status === "user" && path !== "/" && <ChatWidget />}
     </>
   );
 }

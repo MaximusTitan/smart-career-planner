@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useAuth } from "@/lib/auth";
 
 const linkClass = "font-bold text-violet-700 hover:text-violet-900 hover:underline";
@@ -9,6 +10,10 @@ const linkClass = "font-bold text-violet-700 hover:text-violet-900 hover:underli
 export function Footer() {
   const { status } = useAuth();
   const signedIn = status === "user";
+  const pathname = usePathname();
+
+  // Signed-in home is a blank conversation screen.
+  if (signedIn && pathname === "/") return null;
 
   return (
     <footer className="no-print mt-8 border-t-2 border-violet-100 bg-white/70">

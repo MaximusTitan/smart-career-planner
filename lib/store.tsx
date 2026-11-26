@@ -2,7 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
-import type { Career, Profile, SavedState } from "./types";
+import type { Career, ChatTurn, Profile, SavedState } from "./types";
 import { useAuth } from "./auth";
 import { getBrowserSupabase } from "./supabase-browser";
 import { authHeaders } from "./auth-headers";
@@ -19,6 +19,8 @@ type Store = SavedState & {
   toggleCompare: (id: string) => void;
   toggleSaved: (id: string) => void;
   toggleMission: (mission: string) => void;
+  saveGuide: (turns: ChatTurn[]) => void;
+  adoptGoal: (goal: Career) => void;
 };
 
 function freshState(): SavedState {
@@ -35,6 +37,13 @@ function freshState(): SavedState {
 
 const noop = () => {};
 
+/** Keeps the newest turns small enough for the saved progress row (the database caps its size). */
+function trimGuide(turns: ChatTurn[]) {
+  let kept = turns.slice(-30);
+  while (kept.length > 1 && JSON.stringify(kept).length > 100_000) kept = kept.slice(1);
+  return kept;
+}
+
 /** What pages see on the server and while the signed-in person's saved progress loads. */
 const PRE_READY: Store = {
   ...{ profile: EMPTY_PROFILE, careers: [], selectedId: null, compareIds: [], savedIds: [], doneMissions: [], source: null },
@@ -48,6 +57,8 @@ const PRE_READY: Store = {
   toggleCompare: noop,
   toggleSaved: noop,
   toggleMission: noop,
+  saveGuide: noop,
+  adoptGoal: noop,
 };
 
 const Ctx = createContext<Store>(PRE_READY);
@@ -142,8 +153,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           }
           if (!res.ok) throw new Error("Request failed");
           const data = (await res.json()) as { careers: Career[]; source: "ai" | "offline" };
+          // The student's chosen goal stays, whatever the new matches are.
+          const { goal } = state;
+          const keep = goal && !data.careers.some((c) => c.id === goal.id) ? [goal] : [];
           patch({
-            careers: data.careers,
+            careers: [...data.careers, ...keep],
             source: data.source,
             selectedId: data.careers[0]?.id ?? null,
             compareIds: [],
@@ -161,6 +175,20 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       toggleCompare: (id) => patch({ compareIds: toggle(state.compareIds, id, 2) }),
       toggleSaved: (id) => patch({ savedIds: toggle(state.savedIds, id) }),
       toggleMission: (m) => patch({ doneMissions: toggle(state.doneMissions, m) }),
+      saveGuide: (turns) => patch({ guide: trimGuide(turns) }),
+      // Functional update: this runs after a slow request, so it must build on the latest state.
+      adoptGoal: (goal) =>
+        setState((s) =>
+          s
+            ? {
+                ...s,
+                goal,
+                careers: [...s.careers.filter((c) => c.id !== goal.id), goal],
+                selectedId: goal.id,
+                savedIds: [...s.savedIds.filter((id) => id !== goal.id), goal.id],
+              }
+            : s,
+        ),
     };
   }, [state, loading, error, patch]);
 

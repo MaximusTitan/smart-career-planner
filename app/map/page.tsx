@@ -10,14 +10,15 @@ import { useStore } from "@/lib/store";
 
 export default function AdventureMap() {
   const router = useRouter();
-  const { ready, selected, profile, findJobs, loading, error } = useStore();
+  const { ready, selected, profile, findJobs, loading, error, doneMissions, goal } = useStore();
 
   if (!ready) return <Loading />;
   if (!selected) return <NeedJobs />;
 
   // A map made for a different grade (older saved jobs, or the grade changed) needs a refresh.
   const wanted = stageLabels(profile.grade);
-  const stale = selected.roadmap.some((s, i) => s.grade !== wanted[i]);
+  // A chosen goal keeps its own map: refreshing here would only re-run the quiz matches.
+  const stale = selected.id !== goal?.id && selected.roadmap.some((s, i) => s.grade !== wanted[i]);
 
   return (
     <div className="space-y-6">
@@ -49,7 +50,7 @@ export default function AdventureMap() {
         </p>
       )}
 
-      <Roadmap stages={selected.roadmap} highlightFirst={!stale && profile.grade !== null} />
+      <Roadmap done={doneMissions} stages={selected.roadmap} highlightFirst={!stale && profile.grade !== null} />
 
       <div className="flex justify-center gap-3">
         <Button variant="secondary" onClick={() => router.push("/jobs")}>

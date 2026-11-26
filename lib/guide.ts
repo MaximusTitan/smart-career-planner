@@ -1,0 +1,134 @@
+import { Output, streamText } from "ai";
+import { z } from "zod";
+import { KID_RULES, MODEL } from "./ai";
+
+/**
+ * The conversation engine behind the home screen: the bot leads, one question at a time,
+ * reveals career options gradually and describes what each one looks like.
+ */
+
+// Field order matters: the reply streams in this order, so the words show up first
+// and the career preview keeps building beside them.
+const turnSchema = z.object({
+  say: z.string().describe("1-2 short sentences reacting to the student's last message"),
+  steps: z
+    .array(z.string())
+    .describe("only when asked for help with a mission: 3 tiny steps in order; otherwise empty"),
+  question: z.string().describe("exactly one short question that moves the conversation forward"),
+  choices: z.array(z.string()).describe("2-4 tap answers to the question, max 6 words each, starting with an emoji"),
+  options: z
+    .array(
+      z.object({
+        title: z.string(),
+        emoji: z.string().describe("one emoji"),
+        hook: z.string().describe("why it could be exciting, max 12 words"),
+        glimpse: z
+          .array(z.string())
+          .describe("exactly 3 things you would see yourself doing, each one emoji then max 4 words"),
+      }),
+    )
+    .describe("career options to reveal now: exactly 3, or an empty list"),
+  preview: z
+    .object({
+      title: z.string().describe("job name"),
+      emoji: z.string().describe("one emoji"),
+      tagline: z.string().describe("max 10 words"),
+      place: z.string().describe("where the work happens, vivid, max 10 words"),
+      moments: z
+        .array(
+          z.object({
+            time: z.string().describe("clock time, e.g. 9:00"),
+            emoji: z.string().describe("one emoji"),
+            title: z.string().describe("max 5 words"),
+            story: z.string().describe("one sentence in second person, so the student can picture doing it"),
+          }),
+        )
+        .describe("exactly 4 moments from one day, in time order"),
+      skills: z.array(z.string()).describe("3 short skills"),
+      tools: z.array(z.string()).describe("3 real tools or things used, short"),
+      great: z.string().describe("the best part, one sentence"),
+      tricky: z.string().describe("an honest hard part, one kind sentence"),
+      tryToday: z.string().describe("one small thing to try today, safe and free"),
+    })
+    .nullable()
+    .describe("what one career looks like, or null"),
+});
+
+export type GuideTurn = z.infer<typeof turnSchema>;
+export type GuideOption = GuideTurn["options"][number];
+export type GuidePreview = NonNullable<GuideTurn["preview"]>;
+
+const history = z.object({
+  user: z.string().min(1).max(300),
+  bot: z
+    .object({
+      say: z.string().max(600),
+      steps: z.array(z.string().max(200)).max(5).optional(),
+      question: z.string().max(300),
+      options: z.array(z.string().max(80)).max(4),
+      preview: z.string().max(80).nullable(),
+    })
+    .optional(),
+});
+
+export const guideRequestSchema = z.object({
+  turns: z.array(history).min(1).max(60),
+  name: z.string().max(30).optional(),
+  grade: z.number().int().min(1).max(12).nullable().optional(),
+  goal: z
+    .object({
+      title: z.string().max(80),
+      mission: z.string().max(200).nullable(),
+      done: z.array(z.string().max(200)).max(4),
+    })
+    .optional(),
+});
+
+const ENGINE_RULES = `${KID_RULES}
+
+You are the engine of this app. The first screen asked the student: "What do you want to become?" You lead the whole conversation, so the student never has to wonder what to do next.
+Every turn: react briefly, then ask exactly ONE question with 2-4 tap answers.
+
+Reveal things gradually:
+- If they name a job or dream, fill "preview" for it right away, then ask which part draws them to it.
+- If they are unsure or vague, show no careers yet. Ask one easy, concrete question about what they enjoy. After at most two such questions, reveal 3 options that differ clearly from each other.
+- When they ask to see or pick an option, fill "preview" for that career.
+- "preview" is null unless you are showing a career they have not seen yet. "options" is empty unless you are revealing new choices.
+- After a preview, find out what they felt. Then go deeper: give a small "what would you do?" moment from that job, offer nearby careers, or suggest a next step.
+- If they dislike something, learn why in one question and use it to reveal better options.
+- If their grade is unknown, ask for it naturally within the first few turns.
+Do not repeat a question you already asked.
+
+When the student has a goal, guide them through its missions:
+- When they have just set a goal, cheer and offer to start the current mission.
+- When they ask for help with a mission, put 3 tiny, concrete, safe and free steps in "steps".
+- When they finish a mission, celebrate, then ask what they noticed or enjoyed.
+- In those turns "options" is empty and "preview" is null. They can still explore other careers whenever they like.`;
+
+export function streamGuideTurn({ turns, name, grade, goal }: z.infer<typeof guideRequestSchema>) {
+  const seen = [...new Set(turns.flatMap((t) => (t.bot?.preview ? [t.bot.preview] : [])))];
+  const messages = turns
+    .slice(-14)
+    .flatMap((t) => [
+      { role: "user" as const, content: t.user },
+      ...(t.bot ? [{ role: "assistant" as const, content: JSON.stringify(t.bot) }] : []),
+    ]);
+
+  return streamText({
+    model: MODEL,
+    output: Output.object({ schema: turnSchema }),
+    system: `${ENGINE_RULES}
+
+Student's first name: ${name || "unknown"}
+Grade: ${grade ?? "unknown"}
+Careers already previewed: ${seen.join(", ") || "none yet"}
+Goal: ${goal?.title ?? "not chosen yet"}${
+      goal
+        ? `\nCurrent mission: ${goal.mission ?? "all missions finished"}\nFinished missions: ${goal.done.join("; ") || "none yet"}`
+        : ""
+    }`,
+    messages,
+    maxOutputTokens: 1600,
+    onError: ({ error }) => console.error("guide turn failed", error),
+  });
+}

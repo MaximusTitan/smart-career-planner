@@ -9,10 +9,10 @@ const SAMPLE_JOBS = [
 ];
 
 const STEPS = [
-  { emoji: "🦉", title: "Tell Ollie about you", text: "Pick your grade and the things you love at school and in your free time." },
-  { emoji: "🧩", title: "Play a quick quiz", text: "Five picture-led questions, like choosing your favourite superpower." },
-  { emoji: "✨", title: "Meet your matches", text: "AI suggests jobs you might love and tells you why each one fits." },
-  { emoji: "🗺️", title: "Follow your map", text: "Get small missions for every grade so your dream feels reachable." },
+  { emoji: "💭", title: "Say your dream", text: "Tell Ollie what you want to become, or say you don't know yet." },
+  { emoji: "🦉", title: "Chat and discover", text: "Ollie asks easy questions and reveals jobs you might love, a few at a time." },
+  { emoji: "👀", title: "See each job", text: "Picture a day in the job, the skills and tools, and the tricky parts." },
+  { emoji: "🎯", title: "Pick your goal", text: "Get a map of small missions, with Ollie helping you finish each one." },
 ];
 
 const FEATURES = [
@@ -41,8 +41,8 @@ export function Landing() {
               Find what you <span className="text-violet-600">could become</span>
             </h1>
             <p className="max-w-xl text-xl font-semibold text-slate-700">
-              Answer a few fun questions and Ollie the owl will match you with jobs you might love, then show you the
-              first steps to get there.
+              Chat with Ollie the owl, see what different jobs are really like, then pick a goal and take the first steps
+              to get there.
             </p>
             <div className="flex flex-wrap items-center gap-3 pt-2">
               <ButtonLink href="/signup" className="px-8 py-4 text-xl">

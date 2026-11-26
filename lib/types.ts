@@ -1,3 +1,5 @@
+import type { GuideTurn } from "./guide";
+
 export type Fit = "great" | "good" | "maybe";
 
 export type Stage = {
@@ -41,6 +43,9 @@ export type Profile = {
   quizOther?: Record<number, string>;
 };
 
+/** One exchange on the home screen: what the student said and what the bot answered. */
+export type ChatTurn = { user: string; bot?: Partial<GuideTurn> };
+
 export type ChatMessage = { role: "user" | "assistant"; content: string };
 
 /** Everything one person's account remembers. Saved to Supabase. */
@@ -53,5 +58,9 @@ export type SavedState = {
   doneMissions: string[];
   /** Fingerprint of the answers the careers were picked for, so stale jobs can be flagged. */
   careersFor?: string;
+  /** The home screen conversation, kept so the student can come back to it. */
+  guide?: ChatTurn[];
+  /** The career the student chose to work toward. */
+  goal?: Career;
   source: "ai" | "offline" | null;
 };

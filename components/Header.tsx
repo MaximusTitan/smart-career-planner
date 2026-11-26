@@ -7,7 +7,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useAuth } from "@/lib/auth";
 
 const STEPS = [
-  { href: "/", label: "About me" },
+  { href: "/about", label: "About me" },
   { href: "/quiz", label: "Quiz" },
   { href: "/jobs", label: "Jobs" },
   { href: "/detail", label: "Detail" },
@@ -40,8 +40,8 @@ export function Header() {
 function StepNav() {
   const pathname = usePathname();
   const { status } = useAuth();
-  // The steps are only for someone who is signed in.
-  if (status !== "user") return null;
+  // The steps are only for someone who is signed in. The home screen stays blank: the bot leads there.
+  if (status !== "user" || pathname === "/") return null;
   const current = STEPS.findIndex((s) => s.href === pathname);
 
   const pill = (active: boolean) =>

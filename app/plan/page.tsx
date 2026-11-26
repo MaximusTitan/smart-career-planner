@@ -16,7 +16,7 @@ export default function MyPlan() {
   if (!ready) return <Loading />;
   if (!selected) return <NeedJobs />;
 
-  const missions = selected.roadmap.slice(0, 3).map((s) => s.mission);
+  const missions = selected.roadmap.map((s) => s.mission);
   const loves = [...profile.subjects, ...profile.loves].slice(0, 4);
 
   async function share() {
@@ -71,7 +71,7 @@ export default function MyPlan() {
         )}
 
         <div>
-          <h2 className="mb-2 text-2xl font-black text-violet-900">My 3 missions</h2>
+          <h2 className="mb-2 text-2xl font-black text-violet-900">My missions</h2>
           <ul className="space-y-2">
             {missions.map((m) => {
               const done = doneMissions.includes(m);

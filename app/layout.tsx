@@ -34,7 +34,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
                 <AuthGate>{children}</AuthGate>
               </Suspense>
             </main>
-            <Footer />
+            {/* The footer reads the URL too */}
+            <Suspense fallback={null}>
+              <Footer />
+            </Suspense>
           </StoreProvider>
         </AuthProvider>
       </body>

@@ -2,13 +2,26 @@ import { Card } from "@/components/ui";
 import type { Stage } from "@/lib/types";
 
 /** The adventure map as a vertical timeline: the first stage is where the student is now, the last is the goal. */
-export function Roadmap({ stages, highlightFirst }: { stages: Stage[]; highlightFirst: boolean }) {
+export function Roadmap({
+  stages,
+  highlightFirst,
+  done = [],
+  compact = false,
+}: {
+  stages: Stage[];
+  highlightFirst: boolean;
+  /** Missions the student has finished. */
+  done?: string[];
+  /** Stacks each stage's boxes, for narrow columns. */
+  compact?: boolean;
+}) {
   return (
     <ol className="mx-auto max-w-3xl">
       {stages.map((stage, i) => {
         // The first stage is always the student's own grade.
         const current = highlightFirst && i === 0;
         const last = i === stages.length - 1;
+        const finished = done.includes(stage.mission);
         return (
           <li key={stage.grade} className="relative pb-8 pl-16 last:pb-0">
             {!last && (
@@ -20,14 +33,16 @@ export function Roadmap({ stages, highlightFirst }: { stages: Stage[]; highlight
             <span
               aria-hidden
               className={`absolute top-1 left-0 grid size-12 place-items-center rounded-full text-xl font-black ${
-                current
-                  ? "bg-orange-500 text-white ring-4 ring-orange-200"
-                  : last
-                    ? "bg-emerald-500 text-white"
-                    : "border-2 border-violet-300 bg-white text-violet-700"
+                finished
+                  ? "bg-emerald-500 text-white"
+                  : current
+                    ? "bg-orange-500 text-white ring-4 ring-orange-200"
+                    : last
+                      ? "bg-emerald-500 text-white"
+                      : "border-2 border-violet-300 bg-white text-violet-700"
               }`}
             >
-              {last ? "🏁" : i + 1}
+              {finished ? "✓" : last ? "🏁" : i + 1}
             </span>
             <Card className={`space-y-4 ${current ? "border-orange-400 ring-4 ring-orange-100" : ""}`}>
               <div className="flex flex-wrap items-center gap-3">
@@ -43,7 +58,7 @@ export function Roadmap({ stages, highlightFirst }: { stages: Stage[]; highlight
                   </span>
                 )}
               </div>
-              <div className="grid gap-3 sm:grid-cols-3">
+              <div className={`grid gap-3 ${compact ? "" : "sm:grid-cols-3"}`}>
                 <div className="space-y-1 rounded-2xl bg-violet-50 p-3">
                   <p className="text-sm font-extrabold tracking-wide text-violet-700 uppercase">📚 Study</p>
                   <p className="text-lg font-bold">{stage.subjects}</p>
