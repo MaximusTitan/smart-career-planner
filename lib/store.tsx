@@ -117,7 +117,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         if (cancelled) return;
         const saved = (data?.data ?? {}) as Partial<SavedState>;
         const next = { ...freshState(), ...saved };
-        if (!next.profile.name) next.profile = { ...next.profile, name: userName };
+        // The sign-up name is only a starting point: a name the student later removed stays removed.
+        if (!saved.profile && !next.profile.name) next.profile = { ...next.profile, name: userName };
         setState(next);
         if (loadError) setError("Could not load your saved progress. Please refresh.");
         else {
@@ -149,7 +150,14 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const saveAccount = useCallback(
     async (name: string, grade: number | null, account: Account) => {
       if (!state) return false;
+      const before = [state.profile.name, ...Object.values(state.account ?? {})];
+      const kept = new Set([name, ...Object.values(account)].map((v) => v.trim()));
       const next = { ...state, account, profile: { ...state.profile, name, grade } };
+      // Old replies may mention a detail that was just removed or changed, so Ollie's chat starts afresh.
+      if (before.some((v) => v.trim() && !kept.has(v.trim()))) {
+        next.guide = [];
+        next.forgotten = (state.forgotten ?? 0) + 1;
+      }
       setState(next);
       const supabase = getBrowserSupabase();
       if (!supabase || !userId || loadedUser !== userId) return false;
@@ -209,7 +217,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       toggleCompare: (id) => patch({ compareIds: toggle(state.compareIds, id, 2) }),
       toggleSaved: (id) => patch({ savedIds: toggle(state.savedIds, id) }),
       toggleMission: (m) => patch({ doneMissions: toggle(state.doneMissions, m) }),
-      saveGuide: (turns) => patch({ guide: trimGuide(turns) }),
+      // A reply that arrives after Ollie was told to forget must not bring the old chat back.
+      saveGuide: (turns) =>
+        setState((s) => (s && s.forgotten === state.forgotten ? { ...s, guide: trimGuide(turns) } : s)),
       chooseVersion: (version) => patch({ version }),
       saveAccount,
       // Functional update: this runs after a slow request, so it must build on the latest state.

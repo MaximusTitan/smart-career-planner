@@ -56,6 +56,11 @@ export default function Login() {
               autoComplete="current-password"
               required
             />
+            <p className="text-right">
+              <Link href="/forgot-password" className="text-base font-extrabold text-violet-700 underline">
+                Forgot your password?
+              </Link>
+            </p>
             {error && <FormError>{error}</FormError>}
             <Button type="submit" disabled={busy} className="w-full !py-4 text-xl">
               {busy ? "Signing in…" : "Sign in 🚀"}

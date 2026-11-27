@@ -36,8 +36,8 @@ export function PageGreeting() {
   const pathname = usePathname();
   const { status } = useAuth();
   const page = CLASSIC_PAGES[pathname];
-  // About me and My Account already have Ollie at the front of the page.
-  if (status !== "user" || !page || pathname === "/about" || pathname === "/account") return null;
+  // These pages already have Ollie at the front of the page.
+  if (status !== "user" || !page || ["/about", "/account", "/feedback"].includes(pathname)) return null;
 
   return (
     <div key={pathname} className="no-print mx-auto flex w-full max-w-3xl items-center justify-center gap-3 px-4 pt-4">

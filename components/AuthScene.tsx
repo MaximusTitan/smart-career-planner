@@ -2,12 +2,12 @@ import type { ReactNode } from "react";
 import { StandingOllie } from "@/components/guide/Owl";
 
 const STICKERS = [
-  { emoji: "🚀", at: "left-[4%] top-[22%]", colour: "bg-violet-200" },
-  { emoji: "🎨", at: "left-[11%] top-[48%]", colour: "bg-sky-200" },
-  { emoji: "⚽", at: "left-[4%] top-[74%]", colour: "bg-emerald-200" },
-  { emoji: "🩺", at: "right-[4%] top-[24%]", colour: "bg-rose-200" },
-  { emoji: "🎵", at: "right-[11%] top-[50%]", colour: "bg-fuchsia-200" },
-  { emoji: "✈️", at: "right-[4%] top-[76%]", colour: "bg-cyan-200" },
+  { emoji: "🚀", at: "left-[4%] top-[4%]", colour: "bg-violet-200" },
+  { emoji: "🎨", at: "left-[11%] top-[38%]", colour: "bg-sky-200" },
+  { emoji: "⚽", at: "left-[4%] top-[72%]", colour: "bg-emerald-200" },
+  { emoji: "🩺", at: "right-[4%] top-[7%]", colour: "bg-rose-200" },
+  { emoji: "🎵", at: "right-[11%] top-[41%]", colour: "bg-fuchsia-200" },
+  { emoji: "✈️", at: "right-[4%] top-[75%]", colour: "bg-cyan-200" },
 ];
 
 /** The playful setting shared by the sign-in and sign-up pages: a colourful sky, Ollie and one bright card. */
@@ -20,10 +20,15 @@ export function AuthScene({ title, text, children }: { title: string; text: stri
       >
         <span className="animate-float absolute -top-24 -left-24 size-96 rounded-full bg-fuchsia-300 opacity-50 blur-3xl" />
         <span className="animate-float absolute -right-24 -bottom-24 size-[28rem] rounded-full bg-cyan-300 opacity-50 blur-3xl [animation-delay:-2.5s]" />
+      </div>
+
+      {/* The stickers scroll with the page and stop above the footer, so their colours never fade under it.
+          Nothing around them is positioned, so they spread across the full width of the window. */}
+      <div aria-hidden className="pointer-events-none absolute inset-x-0 top-28 hidden h-[34rem] lg:block">
         {STICKERS.map((s, i) => (
           <span
             key={s.emoji}
-            className={`animate-float absolute hidden size-20 place-items-center rounded-full border-4 border-white text-4xl shadow-lg lg:grid ${s.colour} ${s.at}`}
+            className={`animate-float absolute grid size-20 place-items-center rounded-full border-4 border-white text-4xl shadow-lg ${s.colour} ${s.at}`}
             style={{ animationDelay: `${i * -0.8}s` }}
           >
             {s.emoji}

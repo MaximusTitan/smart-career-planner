@@ -76,6 +76,8 @@ export type SavedState = {
   version?: Version;
   /** The home screen conversation, kept so the student can come back to it. */
   guide?: ChatTurn[];
+  /** Goes up each time saved details are removed or changed, which starts Ollie's chat afresh. */
+  forgotten?: number;
   /** The career the student chose to work toward. */
   goal?: Career;
   source: "ai" | "offline" | null;

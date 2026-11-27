@@ -16,7 +16,7 @@ import { useStore } from "@/lib/store";
 export default function Home() {
   const router = useRouter();
   const { status, user } = useAuth();
-  const { ready, profile, version, chooseVersion } = useStore();
+  const { ready, profile, version, forgotten, chooseVersion } = useStore();
   const classic = status === "user" && ready && version === "classic";
 
   useEffect(() => {
@@ -26,5 +26,6 @@ export default function Home() {
   if (status === "anon") return <Landing />;
   if (!ready || !user || classic) return <Loading />;
   if (!version) return <VersionChooser name={profile.name} onChoose={chooseVersion} />;
-  return <Guide key={user.id} />;
+  // A new key gives a new conversation: this page stays in memory while the student is on My Account.
+  return <Guide key={`${user.id} ${forgotten ?? 0}`} />;
 }

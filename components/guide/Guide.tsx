@@ -14,6 +14,7 @@ import { CareerShowcase } from "./CareerShowcase";
 import { GoalBar } from "./GoalBar";
 import { OllieStage } from "./OllieStage";
 import { ModeBar } from "./ModeBar";
+import { WritingSky } from "./WritingSky";
 import type { Mood } from "./Owl";
 import { hoot } from "./hoot";
 import { askedTrick, TRICKS, type Trick } from "./tricks";
@@ -27,6 +28,21 @@ const SAYS_TALK = new RegExp(`^${LEAD}(?:talk|talking|speak|speaking)(?: please|
 
 const NUMBERS = "one two three four five six seven eight nine ten eleven twelve".split(" ");
 const NTH = "first second third fourth fifth sixth seventh eighth ninth tenth eleventh twelfth".split(" ");
+
+// Dreams to tap on the empty writing page.
+const IDEAS = [
+  { emoji: "🧑‍🚀", name: "an Astronaut", colour: "from-violet-600 to-fuchsia-600" },
+  { emoji: "🧑‍🍳", name: "a Chef", colour: "from-rose-600 to-pink-700" },
+  { emoji: "🧑‍⚕️", name: "a Doctor", colour: "from-sky-700 to-cyan-700" },
+  { emoji: "🎮", name: "a Game Maker", colour: "from-emerald-700 to-teal-700" },
+  { emoji: "🧑‍✈️", name: "a Pilot", colour: "from-sky-700 to-indigo-700" },
+  { emoji: "🧑‍🎨", name: "an Artist", colour: "from-fuchsia-700 to-purple-700" },
+  { emoji: "🧑‍🔬", name: "a Scientist", colour: "from-teal-700 to-emerald-700" },
+  { emoji: "⚽", name: "a Footballer", colour: "from-violet-700 to-sky-700" },
+];
+
+// Tap answers take turns with these colours.
+const CHIP_COLOURS = ["bg-violet-100", "bg-sky-100", "bg-emerald-100", "bg-fuchsia-100"];
 
 /** The grade in something said aloud, such as "I'm in grade seven" or "7th". */
 function heardGrade(words: string) {
@@ -476,33 +492,37 @@ export function Guide({
   }
 
   const form = (big: boolean) => (
-    <form
-      onSubmit={(e) => {
-        e.preventDefault();
-        send(input);
-      }}
-      className={`flex w-full items-center gap-2 rounded-full border-2 border-violet-300 bg-white shadow-lg focus-within:border-violet-600 ${
-        big ? "p-2" : "p-1.5"
-      }`}
-    >
-      <input
-        value={input}
-        onChange={(e) => {
-          // Writing was chosen simply by starting to type.
-          if (talking) stopTalking();
-          setChoosing(false);
-          setInput(e.target.value);
+    // A bright edge around the writing line
+    <div className="w-full rounded-full bg-gradient-to-r from-violet-500 via-fuchsia-500 to-sky-500 p-1 shadow-lg transition focus-within:p-1.5">
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          send(input);
         }}
-        maxLength={300}
-        autoFocus
-        aria-label={big ? "What do you want to become?" : "Your answer"}
-        placeholder={big ? "" : "Or type your own answer…"}
-        className={`min-w-0 flex-1 bg-transparent px-4 font-semibold focus:outline-none ${big ? "py-3 text-2xl" : "py-2 text-lg"}`}
-      />
-      <Button type="submit" disabled={locked || !input.trim()} aria-label="Send" className="!px-5 !py-2">
-        →
-      </Button>
-    </form>
+        className={`flex w-full items-center gap-2 rounded-full bg-white ${big ? "p-2" : "p-1.5"}`}
+      >
+        <span aria-hidden className={`pl-3 ${big ? "text-3xl" : "text-2xl"}`}>
+          ✏️
+        </span>
+        <input
+          value={input}
+          onChange={(e) => {
+            // Writing was chosen simply by starting to type.
+            if (talking) stopTalking();
+            setChoosing(false);
+            setInput(e.target.value);
+          }}
+          maxLength={300}
+          autoFocus
+          aria-label={big ? "What do you want to become?" : "Your answer"}
+          placeholder={big ? "Type your dream here…" : "Or type your own answer…"}
+          className={`min-w-0 flex-1 bg-transparent px-2 font-semibold focus:outline-none ${big ? "py-3 text-2xl" : "py-2 text-lg"}`}
+        />
+        <Button type="submit" disabled={locked || !input.trim()} aria-label="Send" className="!px-5 !py-2">
+          🚀
+        </Button>
+      </form>
+    </div>
   );
 
   const goalBar = goal && (
@@ -582,20 +602,56 @@ export function Guide({
 
   if (turns.length === 0) {
     return (
-      <div className={`${wide} flex min-h-[calc(100dvh-10.5rem)] flex-col gap-4 lg:flex-row`}>
-        <div className="mx-auto flex w-full max-w-2xl flex-1 flex-col items-center justify-center gap-8 text-center">
-          {modeBar}
-          {goalBar}
-          <h1 className="text-4xl font-black text-violet-950 sm:text-5xl">What do you want to become?</h1>
-          {form(true)}
-          <button
-            onClick={() => send("I don't know yet")}
-            className="text-lg font-bold text-violet-700 underline underline-offset-4 hover:text-violet-900"
-          >
-            I don&apos;t know yet
-          </button>
+      <>
+        <WritingSky roomy />
+        <div className={`${wide} flex min-h-[calc(100dvh-10.5rem)] flex-col gap-4 lg:flex-row`}>
+          <div className="mx-auto flex w-full max-w-2xl flex-1 flex-col items-center justify-center gap-6 py-4 text-center">
+            {modeBar}
+            {goalBar}
+            <span
+              aria-hidden
+              className="grid size-24 animate-bounce place-items-center rounded-full border-4 border-white bg-gradient-to-br from-violet-300 via-fuchsia-200 to-sky-300 text-5xl shadow-xl"
+            >
+              📝
+            </span>
+            <h1 className="text-4xl font-black text-violet-950 sm:text-6xl">
+              What do you want to{" "}
+              <span className="bg-gradient-to-r from-violet-600 via-fuchsia-600 to-sky-600 bg-clip-text text-transparent">
+                become?
+              </span>
+            </h1>
+            {form(true)}
+            <p className="rounded-full bg-white px-4 py-1 text-lg font-extrabold text-violet-900 shadow-sm">
+              ✨ Or tap a dream
+            </p>
+            <ul className="grid w-full grid-cols-2 gap-3 sm:grid-cols-4">
+              {IDEAS.map((idea, i) => (
+                <li key={idea.name} className="animate-rise" style={{ animationDelay: `${i * 0.06}s` }}>
+                  <button
+                    disabled={locked}
+                    onClick={() => send(`${idea.emoji} I want to be ${idea.name}`)}
+                    className={`group flex h-full w-full flex-col items-center gap-2 rounded-3xl border-4 border-white bg-gradient-to-br p-3 text-white shadow-lg transition hover:-translate-y-2 hover:rotate-2 focus-visible:outline-4 focus-visible:outline-sky-500 active:scale-95 ${idea.colour}`}
+                  >
+                    <span
+                      aria-hidden
+                      className="grid size-16 place-items-center rounded-full bg-white text-3xl transition duration-300 group-hover:scale-110"
+                    >
+                      {idea.emoji}
+                    </span>
+                    <span className="text-base font-black">{idea.name.replace(/^an? /, "")}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+            <button
+              onClick={() => send("I don't know yet")}
+              className="rounded-full border-4 border-violet-200 bg-white px-6 py-2 text-lg font-black text-violet-800 shadow-md transition hover:scale-105 focus-visible:outline-4 focus-visible:outline-sky-500"
+            >
+              🤔 I don&apos;t know yet
+            </button>
+          </div>
         </div>
-      </div>
+      </>
     );
   }
 
@@ -616,219 +672,235 @@ export function Guide({
   });
 
   return (
-    <div className={`${wide} flex h-[calc(100dvh-10.5rem)] min-h-96 flex-col gap-3 lg:flex-row lg:gap-6`}>
-      <div className={`grid min-h-0 flex-1 grid-rows-1 gap-6 ${shown ? "lg:grid-cols-2" : "mx-auto w-full max-w-2xl"}`}>
-        <section aria-label="Conversation" className="flex min-h-0 min-w-0 flex-col gap-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            {modeBar}
-            <button
-              onClick={restart}
-              disabled={locked}
-              className="rounded-full border-2 border-violet-200 bg-white px-4 py-2 text-base font-extrabold text-violet-800 hover:bg-violet-100 disabled:opacity-50"
-            >
-              {confirmRestart ? "Tap again to clear this chat" : "↺ Start over"}
-            </button>
-          </div>
+    <>
+      <WritingSky roomy={!shown} />
+      <div className={`${wide} flex h-[calc(100dvh-10.5rem)] min-h-96 flex-col gap-3 lg:flex-row lg:gap-6`}>
+        <div
+          className={`grid min-h-0 flex-1 grid-rows-1 gap-6 ${shown ? "lg:grid-cols-2" : "mx-auto w-full max-w-2xl"}`}
+        >
+          <section aria-label="Conversation" className="flex min-h-0 min-w-0 flex-col gap-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              {modeBar}
+              <button
+                onClick={restart}
+                disabled={locked}
+                className="rounded-full border-2 border-violet-200 bg-white px-4 py-2 text-base font-extrabold text-violet-800 hover:bg-violet-100 disabled:opacity-50"
+              >
+                {confirmRestart ? "Tap again to clear this chat" : "↺ Start over"}
+              </button>
+            </div>
 
-          {goalBar}
+            {goalBar}
 
-          <div
-            ref={list}
-            className="relative min-h-0 flex-1 space-y-5 overflow-y-auto rounded-3xl border-2 border-violet-100 bg-white p-4 shadow-sm"
-          >
-            {turns.map((t, i) => {
-              const last = i === turns.length - 1;
-              return (
-                <div key={i} ref={last ? latest : undefined} className="space-y-3">
-                  <p className="animate-rise ml-auto w-fit max-w-[85%] rounded-3xl rounded-br-md bg-violet-600 px-4 py-2 text-lg font-bold text-white">
-                    {t.spoken ? "🎤 Voice message" : t.user}
-                  </p>
-                  {(t.bot || (last && busy)) && (
-                    <div className="animate-rise flex items-start gap-3" aria-live={last ? "polite" : undefined}>
-                      <Ollie size={48} className={`shrink-0 ${last && busy ? "animate-bounce" : ""}`} />
-                      <div className="min-w-0 flex-1 space-y-3">
-                        {!t.bot?.say && <p className="text-lg font-bold text-slate-500">Ollie is thinking…</p>}
-                        {t.bot?.say && <p className="text-lg font-semibold text-slate-700">{t.bot.say}</p>}
-
-                        {(t.bot?.steps?.length ?? 0) > 0 && (
-                          <ol className="space-y-2">
-                            {t.bot!.steps!.map((step, j) => (
-                              <li key={j} className="animate-rise flex gap-3 rounded-2xl bg-violet-50 p-3">
-                                <span className="grid size-8 shrink-0 place-items-center rounded-full bg-orange-500 font-black text-white">
-                                  {j + 1}
-                                </span>
-                                <span className="text-lg font-bold text-violet-950">{step}</span>
-                              </li>
-                            ))}
-                          </ol>
-                        )}
-
-                        {t.plan ? (
-                          <section aria-label={`Roadmap to ${t.plan.title}`} className="animate-rise space-y-3">
-                            <h3 className="text-2xl font-black text-violet-950">
-                              🗺️ Your roadmap: {t.plan.emoji} {t.plan.title}
-                            </h3>
-                            <Roadmap stages={t.plan.roadmap} done={doneMissions} highlightFirst compact />
-                            {goal?.title === t.plan.title ? (
-                              <p className="text-lg font-black text-emerald-800">🎯 This is your goal</p>
-                            ) : (
-                              <Button variant="success" disabled={locked} onClick={() => chooseGoal(t.plan!)}>
-                                🎯 Make this my goal
-                              </Button>
+            {/* A bright frame around the conversation */}
+            <div className="flex min-h-0 flex-1 flex-col rounded-[2rem] bg-gradient-to-br from-violet-500 via-fuchsia-500 to-sky-500 p-1.5 shadow-xl">
+              <div
+                ref={list}
+                className="relative min-h-0 flex-1 space-y-5 overflow-y-auto rounded-[1.65rem] bg-gradient-to-b from-white to-sky-50 p-4"
+              >
+                {turns.map((t, i) => {
+                  const last = i === turns.length - 1;
+                  return (
+                    <div key={i} ref={last ? latest : undefined} className="space-y-3">
+                      <p className="animate-rise ml-auto w-fit max-w-[85%] rounded-3xl rounded-br-md bg-gradient-to-r from-violet-600 to-fuchsia-600 px-5 py-2 text-lg font-bold text-white shadow-md">
+                        {t.spoken ? "🎤 Voice message" : t.user}
+                      </p>
+                      {(t.bot || (last && busy)) && (
+                        <div className="animate-rise flex items-start gap-3" aria-live={last ? "polite" : undefined}>
+                          <Ollie size={48} className={`shrink-0 ${last && busy ? "animate-bounce" : ""}`} />
+                          <div className="min-w-0 flex-1 space-y-3">
+                            {!t.bot?.say && (
+                              <p className="w-fit animate-pulse rounded-full bg-sky-100 px-4 py-2 text-lg font-bold text-sky-900">
+                                🪄 Ollie is thinking…
+                              </p>
                             )}
-                          </section>
-                        ) : (
-                          // Shown if drawing failed or was interrupted, so the roadmap can still be opened.
-                          t.bot?.roadmap &&
-                          !locked &&
-                          !needGrade && (
-                            <Button
-                              variant="secondary"
-                              onClick={() => withGrade(profile.grade, (grade) => void carryOut(turns, i, grade))}
-                            >
-                              🗺️ Show my roadmap
-                            </Button>
-                          )
-                        )}
+                            {t.bot?.say && (
+                              <p className="w-fit rounded-3xl rounded-tl-md border-2 border-violet-200 bg-white px-4 py-3 text-lg font-semibold text-slate-800 shadow-sm">
+                                {t.bot.say}
+                              </p>
+                            )}
 
-                        {(t.bot?.options?.length ?? 0) > 0 && (
-                          <ul className="grid gap-2">
-                            {t.bot!.options!.map((o, j) => (
-                              <li key={j} className="animate-rise">
-                                <button
-                                  disabled={locked || !o?.title}
-                                  onClick={() =>
-                                    careers.has(o.title) ? revisit(o.title) : send(`${o.emoji} Show me ${o.title}`)
-                                  }
-                                  className="flex w-full items-center gap-3 rounded-2xl border-2 border-violet-200 bg-white p-3 text-left transition hover:-translate-y-0.5 hover:border-violet-500 hover:shadow-md focus-visible:outline-4 focus-visible:outline-sky-400 disabled:pointer-events-none"
-                                >
-                                  <span aria-hidden className="text-4xl">
-                                    {o?.emoji}
-                                  </span>
-                                  <span className="min-w-0 flex-1">
-                                    <span className="block text-xl font-black text-violet-900">{o?.title}</span>
-                                    <span className="block text-base font-semibold text-slate-600">{o?.hook}</span>
-                                    {/* A glimpse of what the job looks like, before the student even taps it. */}
-                                    <span className="mt-2 flex flex-wrap gap-1.5">
-                                      {o?.glimpse?.map((g, k) => (
-                                        <span
-                                          key={k}
-                                          className="animate-rise rounded-full bg-violet-50 px-2.5 py-0.5 text-sm font-bold text-violet-800"
-                                        >
-                                          {g}
-                                        </span>
-                                      ))}
+                            {(t.bot?.steps?.length ?? 0) > 0 && (
+                              <ol className="space-y-2">
+                                {t.bot!.steps!.map((step, j) => (
+                                  <li key={j} className="animate-rise flex gap-3 rounded-2xl bg-violet-50 p-3">
+                                    <span className="grid size-8 shrink-0 place-items-center rounded-full bg-orange-500 font-black text-white">
+                                      {j + 1}
                                     </span>
-                                  </span>
-                                  <span aria-hidden className="text-xl font-black text-violet-600">
-                                    →
-                                  </span>
-                                </button>
-                              </li>
-                            ))}
-                          </ul>
-                        )}
+                                    <span className="text-lg font-bold text-violet-950">{step}</span>
+                                  </li>
+                                ))}
+                              </ol>
+                            )}
 
-                        {t.bot?.question && <p className="text-xl font-black text-violet-950">{t.bot.question}</p>}
+                            {t.plan ? (
+                              <section aria-label={`Roadmap to ${t.plan.title}`} className="animate-rise space-y-3">
+                                <h3 className="text-2xl font-black text-violet-950">
+                                  🗺️ Your roadmap: {t.plan.emoji} {t.plan.title}
+                                </h3>
+                                <Roadmap stages={t.plan.roadmap} done={doneMissions} highlightFirst compact />
+                                {goal?.title === t.plan.title ? (
+                                  <p className="text-lg font-black text-emerald-800">🎯 This is your goal</p>
+                                ) : (
+                                  <Button variant="success" disabled={locked} onClick={() => chooseGoal(t.plan!)}>
+                                    🎯 Make this my goal
+                                  </Button>
+                                )}
+                              </section>
+                            ) : (
+                              // Shown if drawing failed or was interrupted, so the roadmap can still be opened.
+                              t.bot?.roadmap &&
+                              !locked &&
+                              !needGrade && (
+                                <Button
+                                  variant="secondary"
+                                  onClick={() => withGrade(profile.grade, (grade) => void carryOut(turns, i, grade))}
+                                >
+                                  🗺️ Show my roadmap
+                                </Button>
+                              )
+                            )}
 
-                        {last && !locked && (
-                          <div className="flex flex-wrap gap-2">
-                            {t.bot?.choices?.map((c) => (
-                              <button
-                                key={c}
-                                onClick={() => send(c)}
-                                className="animate-rise rounded-full border-2 border-violet-300 bg-white px-4 py-2 text-lg font-bold text-violet-800 transition hover:bg-violet-600 hover:text-white active:scale-95 focus-visible:outline-4 focus-visible:outline-sky-400"
-                              >
-                                {c}
-                              </button>
-                            ))}
+                            {(t.bot?.options?.length ?? 0) > 0 && (
+                              <ul className="grid gap-2">
+                                {t.bot!.options!.map((o, j) => (
+                                  <li key={j} className="animate-rise">
+                                    <button
+                                      disabled={locked || !o?.title}
+                                      onClick={() =>
+                                        careers.has(o.title) ? revisit(o.title) : send(`${o.emoji} Show me ${o.title}`)
+                                      }
+                                      className="flex w-full items-center gap-3 rounded-2xl border-2 border-violet-200 bg-white p-3 text-left transition hover:-translate-y-0.5 hover:border-violet-500 hover:shadow-md focus-visible:outline-4 focus-visible:outline-sky-400 disabled:pointer-events-none"
+                                    >
+                                      <span aria-hidden className="text-4xl">
+                                        {o?.emoji}
+                                      </span>
+                                      <span className="min-w-0 flex-1">
+                                        <span className="block text-xl font-black text-violet-900">{o?.title}</span>
+                                        <span className="block text-base font-semibold text-slate-600">{o?.hook}</span>
+                                        {/* A glimpse of what the job looks like, before the student even taps it. */}
+                                        <span className="mt-2 flex flex-wrap gap-1.5">
+                                          {o?.glimpse?.map((g, k) => (
+                                            <span
+                                              key={k}
+                                              className="animate-rise rounded-full bg-violet-50 px-2.5 py-0.5 text-sm font-bold text-violet-800"
+                                            >
+                                              {g}
+                                            </span>
+                                          ))}
+                                        </span>
+                                      </span>
+                                      <span aria-hidden className="text-xl font-black text-violet-600">
+                                        →
+                                      </span>
+                                    </button>
+                                  </li>
+                                ))}
+                              </ul>
+                            )}
+
+                            {t.bot?.question && <p className="text-xl font-black text-violet-950">{t.bot.question}</p>}
+
+                            {last && !locked && (
+                              <div className="flex flex-wrap gap-2">
+                                {t.bot?.choices?.map((c, j) => (
+                                  <button
+                                    key={c}
+                                    onClick={() => send(c)}
+                                    className={`animate-rise rounded-full border-4 border-white px-4 py-2 text-lg font-extrabold text-violet-950 shadow-md transition hover:-translate-y-1 hover:bg-violet-600 hover:text-white active:scale-95 focus-visible:outline-4 focus-visible:outline-sky-400 ${CHIP_COLOURS[j % CHIP_COLOURS.length]}`}
+                                  >
+                                    {c}
+                                  </button>
+                                ))}
+                              </div>
+                            )}
                           </div>
-                        )}
-                      </div>
-                    </div>
-                  )}
+                        </div>
+                      )}
 
-                  {/* On narrow screens the career appears right in the conversation. */}
-                  {t.bot?.preview?.title && (
-                    <div data-career={t.bot.preview.title} className="lg:hidden">
-                      <CareerShowcase career={t.bot.preview} {...showcase(t.bot.preview.title)} />
+                      {/* On narrow screens the career appears right in the conversation. */}
+                      {t.bot?.preview?.title && (
+                        <div data-career={t.bot.preview.title} className="lg:hidden">
+                          <CareerShowcase career={t.bot.preview} {...showcase(t.bot.preview.title)} />
+                        </div>
+                      )}
                     </div>
-                  )}
+                  );
+                })}
+
+                {(failed || (!busy && !turns[turns.length - 1].bot)) && (
+                  <div role="alert" className="flex flex-wrap items-center gap-3 rounded-2xl bg-red-100 p-3">
+                    <p className="text-lg font-bold text-red-800">Ollie got tangled up.</p>
+                    <Button className="!px-4 !py-1 text-base" onClick={() => void ask(turns)}>
+                      Try again
+                    </Button>
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {needGrade && (
+              <div className="animate-rise space-y-2 rounded-3xl border-2 border-violet-300 bg-white p-3">
+                <p className="text-lg font-black text-violet-950">Which grade are you in? Your map starts there.</p>
+                <div className="flex flex-wrap gap-2">
+                  {GRADES.map((g) => (
+                    <button
+                      key={g}
+                      aria-label={`Grade ${g}`}
+                      onClick={() => {
+                        updateProfile({ grade: g });
+                        setNeedGrade(null);
+                        needGrade(g);
+                      }}
+                      className="size-10 rounded-full border-2 border-violet-300 text-lg font-black text-violet-800 hover:bg-violet-600 hover:text-white"
+                    >
+                      {g}
+                    </button>
+                  ))}
                 </div>
-              );
-            })}
-
-            {(failed || (!busy && !turns[turns.length - 1].bot)) && (
-              <div role="alert" className="flex flex-wrap items-center gap-3 rounded-2xl bg-red-100 p-3">
-                <p className="text-lg font-bold text-red-800">Ollie got tangled up.</p>
-                <Button className="!px-4 !py-1 text-base" onClick={() => void ask(turns)}>
-                  Try again
-                </Button>
               </div>
             )}
-          </div>
-
-          {needGrade && (
-            <div className="animate-rise space-y-2 rounded-3xl border-2 border-violet-300 bg-white p-3">
-              <p className="text-lg font-black text-violet-950">Which grade are you in? Your map starts there.</p>
-              <div className="flex flex-wrap gap-2">
-                {GRADES.map((g) => (
-                  <button
-                    key={g}
-                    aria-label={`Grade ${g}`}
-                    onClick={() => {
-                      updateProfile({ grade: g });
-                      setNeedGrade(null);
-                      needGrade(g);
-                    }}
-                    className="size-10 rounded-full border-2 border-violet-300 text-lg font-black text-violet-800 hover:bg-violet-600 hover:text-white"
-                  >
-                    {g}
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
-          {building && (
-            <p role="status" className="animate-rise text-center text-lg font-black text-violet-900">
-              🗺️ Ollie is drawing your map to {building}…
-            </p>
-          )}
-          {goalFailed && (
-            <p role="alert" className="rounded-2xl bg-red-100 p-3 text-lg font-bold text-red-800">
-              Ollie couldn&apos;t draw that map. Tap the button to try again.
-            </p>
-          )}
-
-          {form(false)}
-        </section>
-
-        {shown && (
-          <aside aria-label="What this career looks like" className="hidden min-h-0 flex-col gap-3 lg:flex">
-            {titles.length > 1 && (
-              <div className="flex flex-wrap gap-2">
-                {titles.map((title) => (
-                  <button
-                    key={title}
-                    aria-pressed={title === shownTitle}
-                    onClick={() => setPicked(title)}
-                    className={`rounded-full px-3 py-1 text-base font-extrabold ${
-                      title === shownTitle
-                        ? "bg-violet-600 text-white"
-                        : "bg-violet-100 text-violet-800 hover:bg-violet-200"
-                    }`}
-                  >
-                    {careers.get(title)?.emoji} {title}
-                  </button>
-                ))}
-              </div>
+            {building && (
+              <p role="status" className="animate-rise text-center text-lg font-black text-violet-900">
+                🗺️ Ollie is drawing your map to {building}…
+              </p>
             )}
-            <div className="min-h-0 flex-1 overflow-y-auto rounded-3xl">
-              <CareerShowcase key={shownTitle} career={shown} {...showcase(shownTitle)} />
-            </div>
-          </aside>
-        )}
+            {goalFailed && (
+              <p role="alert" className="rounded-2xl bg-red-100 p-3 text-lg font-bold text-red-800">
+                Ollie couldn&apos;t draw that map. Tap the button to try again.
+              </p>
+            )}
+
+            {form(false)}
+          </section>
+
+          {shown && (
+            <aside aria-label="What this career looks like" className="hidden min-h-0 flex-col gap-3 lg:flex">
+              {titles.length > 1 && (
+                <div className="flex flex-wrap gap-2">
+                  {titles.map((title) => (
+                    <button
+                      key={title}
+                      aria-pressed={title === shownTitle}
+                      onClick={() => setPicked(title)}
+                      className={`rounded-full px-3 py-1 text-base font-extrabold ${
+                        title === shownTitle
+                          ? "bg-violet-600 text-white"
+                          : "bg-violet-100 text-violet-800 hover:bg-violet-200"
+                      }`}
+                    >
+                      {careers.get(title)?.emoji} {title}
+                    </button>
+                  ))}
+                </div>
+              )}
+              <div className="min-h-0 flex-1 overflow-y-auto rounded-3xl">
+                <CareerShowcase key={shownTitle} career={shown} {...showcase(shownTitle)} />
+              </div>
+            </aside>
+          )}
+        </div>
       </div>
-    </div>
+    </>
   );
 }

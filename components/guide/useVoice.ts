@@ -25,7 +25,7 @@ function recognitionClass(): (new () => Recognition) | undefined {
 
 // How long to wait for someone to start, and how long a quiet gap means they have finished.
 const START_WAIT = 15000;
-const PAUSE_WAIT = 5000;
+const PAUSE_WAIT = 2000;
 const LONGEST = 90000;
 
 /** Indian English for students in India, whatever the browser's own setting, as it hears the accent better. */

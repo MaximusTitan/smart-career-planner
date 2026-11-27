@@ -6,9 +6,9 @@ import { ChatWidget } from "./ChatWidget";
 import { Loading } from "./Loading";
 import { useAuth } from "@/lib/auth";
 
-/** Pages anyone can open: sign in, sign up, and read-only shared plans (/plan/<id>). */
+/** Pages anyone can open: sign in, sign up, the password pages, and read-only shared plans (/plan/<id>). */
 function isPublic(path: string) {
-  return path === "/login" || path === "/signup" || path.startsWith("/plan/");
+  return ["/login", "/signup", "/forgot-password", "/reset-password"].includes(path) || path.startsWith("/plan/");
 }
 
 /**
@@ -18,7 +18,7 @@ function isPublic(path: string) {
 export function AuthGate({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const path = usePathname();
-  const { status } = useAuth();
+  const { status, recovering } = useAuth();
 
   const open = isPublic(path);
   // The home page doubles as the public landing page for signed-out visitors.
@@ -27,6 +27,11 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (needsLogin) router.replace("/login");
   }, [needsLogin, router]);
+
+  // Someone who opened a reset email chooses their new password first.
+  useEffect(() => {
+    if (recovering && path !== "/reset-password") router.replace("/reset-password");
+  }, [recovering, path, router]);
 
   if (open) return <>{children}</>;
   if (status === "loading" || needsLogin) return <Loading />;
