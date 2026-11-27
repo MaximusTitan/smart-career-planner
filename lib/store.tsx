@@ -2,7 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
-import type { Career, ChatTurn, Profile, SavedState, Version } from "./types";
+import type { Account, Career, ChatTurn, Profile, SavedState, Version } from "./types";
 import { useAuth } from "./auth";
 import { getBrowserSupabase } from "./supabase-browser";
 import { authHeaders } from "./auth-headers";
@@ -21,6 +21,8 @@ type Store = SavedState & {
   toggleMission: (mission: string) => void;
   saveGuide: (turns: ChatTurn[]) => void;
   adoptGoal: (goal: Career) => void;
+  /** Saves the My Account details straight away. Resolves false if they couldn't be stored. */
+  saveAccount: (name: string, grade: number | null, account: Account) => Promise<boolean>;
   /** Passing undefined makes the app ask again. */
   chooseVersion: (version: Version | undefined) => void;
 };
@@ -48,7 +50,15 @@ function trimGuide(turns: ChatTurn[]) {
 
 /** What pages see on the server and while the signed-in person's saved progress loads. */
 const PRE_READY: Store = {
-  ...{ profile: EMPTY_PROFILE, careers: [], selectedId: null, compareIds: [], savedIds: [], doneMissions: [], source: null },
+  ...{
+    profile: EMPTY_PROFILE,
+    careers: [],
+    selectedId: null,
+    compareIds: [],
+    savedIds: [],
+    doneMissions: [],
+    source: null,
+  },
   ready: false,
   loading: false,
   error: null,
@@ -62,6 +72,7 @@ const PRE_READY: Store = {
   saveGuide: noop,
   adoptGoal: noop,
   chooseVersion: noop,
+  saveAccount: async () => false,
 };
 
 const Ctx = createContext<Store>(PRE_READY);
@@ -78,6 +89,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   // The person whose saved progress has loaded. We only save for them, so a failed load
   // can never overwrite their real progress with an empty one.
   const loadedFor = useRef<string | null>(null);
+  // The same, as state, for saveAccount to read.
+  const [loadedUser, setLoadedUser] = useState<string | null>(null);
   const { status, user } = useAuth();
   const userId = user?.id ?? null;
   const userName = user?.name ?? "";
@@ -107,7 +120,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         if (!next.profile.name) next.profile = { ...next.profile, name: userName };
         setState(next);
         if (loadError) setError("Could not load your saved progress. Please refresh.");
-        else loadedFor.current = userId;
+        else {
+          loadedFor.current = userId;
+          setLoadedUser(userId);
+        }
       });
     return () => {
       cancelled = true;
@@ -129,6 +145,21 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const patch = useCallback((p: Partial<SavedState>) => {
     setState((s) => (s ? { ...s, ...p } : s));
   }, []);
+
+  const saveAccount = useCallback(
+    async (name: string, grade: number | null, account: Account) => {
+      if (!state) return false;
+      const next = { ...state, account, profile: { ...state.profile, name, grade } };
+      setState(next);
+      const supabase = getBrowserSupabase();
+      if (!supabase || !userId || loadedUser !== userId) return false;
+      const { error: saveError } = await supabase
+        .from("progress")
+        .upsert({ user_id: userId, data: next, updated_at: new Date().toISOString() });
+      return !saveError;
+    },
+    [state, userId, loadedUser],
+  );
 
   const value = useMemo<Store | null>(() => {
     if (!state) return null;
@@ -180,6 +211,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       toggleMission: (m) => patch({ doneMissions: toggle(state.doneMissions, m) }),
       saveGuide: (turns) => patch({ guide: trimGuide(turns) }),
       chooseVersion: (version) => patch({ version }),
+      saveAccount,
       // Functional update: this runs after a slow request, so it must build on the latest state.
       adoptGoal: (goal) =>
         setState((s) =>
@@ -194,7 +226,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             : s,
         ),
     };
-  }, [state, loading, error, patch]);
+  }, [state, loading, error, patch, saveAccount]);
 
   return <Ctx.Provider value={value ?? PRE_READY}>{children}</Ctx.Provider>;
 }

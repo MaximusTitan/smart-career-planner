@@ -6,7 +6,7 @@ import { AuthProvider } from "@/lib/auth";
 import { StoreProvider } from "@/lib/store";
 import { Header } from "@/components/Header";
 import { Footer } from "@/components/Footer";
-import { PageExtras } from "@/components/classic/PageExtras";
+import { PageExtras, PageGreeting } from "@/components/classic/PageExtras";
 import { AuthGate } from "@/components/AuthGate";
 import { Loading } from "@/components/Loading";
 
@@ -29,6 +29,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <AuthProvider>
           <StoreProvider>
             <Header />
+            <Suspense fallback={null}>
+              <PageGreeting />
+            </Suspense>
             <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-6">
               {/* AuthGate reads the URL, so it streams in behind Suspense */}
               <Suspense fallback={<Loading />}>

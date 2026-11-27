@@ -26,7 +26,14 @@ export function Header() {
     <header className="border-b-2 border-violet-100 bg-white/80 backdrop-blur">
       <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3">
         <Link href="/" aria-label="Smart Career Planner home">
-          <Image src="/logo.png" alt="Smart Career Planner" width={1014} height={239} priority className="h-11 w-auto" />
+          <Image
+            src="/logo.png"
+            alt="Smart Career Planner"
+            width={1014}
+            height={239}
+            priority
+            className="h-11 w-auto"
+          />
         </Link>
         <AccountMenu />
       </div>
@@ -55,11 +62,20 @@ function StepNav() {
         className="mx-auto flex max-w-6xl gap-1 overflow-x-auto px-4 py-2 text-sm font-bold sm:justify-center"
       >
         {STEPS.map((s, i) => (
-          <Link key={s.href} href={s.href} aria-current={i === current ? "step" : undefined} className={pill(i === current)}>
+          <Link
+            key={s.href}
+            href={s.href}
+            aria-current={i === current ? "step" : undefined}
+            className={pill(i === current)}
+          >
             {i + 1}. {s.label}
           </Link>
         ))}
-        <Link href={SAVED.href} aria-current={pathname === SAVED.href ? "page" : undefined} className={pill(pathname === SAVED.href)}>
+        <Link
+          href={SAVED.href}
+          aria-current={pathname === SAVED.href ? "page" : undefined}
+          className={pill(pathname === SAVED.href)}
+        >
           {SAVED.label}
         </Link>
       </nav>
@@ -70,14 +86,16 @@ function StepNav() {
 function AccountMenu() {
   const router = useRouter();
   const { status, available, user, signOut } = useAuth();
-  const { version, chooseVersion } = useStore();
+  const { version, chooseVersion, profile } = useStore();
 
   if (!available || status === "loading") return null;
 
   if (user) {
     return (
-      <div className="flex items-center gap-2 text-base">
-        <span className="hidden font-extrabold text-violet-900 sm:inline">Hi {user.name || "there"}! 👋</span>
+      <div className="flex flex-wrap items-center justify-end gap-2 text-base">
+        <span className="hidden font-extrabold text-violet-900 sm:inline">
+          Hi {profile.name || user.name || "there"}! 👋
+        </span>
         {version && (
           <button
             onClick={() => {
@@ -89,6 +107,9 @@ function AccountMenu() {
             ⇄ Switch version
           </button>
         )}
+        <Link href="/account" className={linkStyle}>
+          👤 My Account
+        </Link>
         <button
           onClick={async () => {
             await signOut();
@@ -107,7 +128,10 @@ function AccountMenu() {
       <Link href="/login" className={linkStyle}>
         Sign in
       </Link>
-      <Link href="/signup" className="rounded-full bg-orange-500 px-4 py-1 font-extrabold text-white hover:bg-orange-400">
+      <Link
+        href="/signup"
+        className="rounded-full bg-orange-500 px-4 py-1 font-extrabold text-white hover:bg-orange-400"
+      >
         Sign up
       </Link>
     </div>

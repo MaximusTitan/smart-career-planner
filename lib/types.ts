@@ -58,6 +58,9 @@ export type ChatMessage = { role: "user" | "assistant"; content: string };
 /** The two ways to use the app: the conversation engine, or the original quiz and steps. */
 export type Version = "new" | "classic";
 
+/** Extra details a student chooses to keep on their account. They are never sent to the AI. */
+export type Account = { birthday: string; city: string; dream: string; about: string };
+
 /** Everything one person's account remembers. Saved to Supabase. */
 export type SavedState = {
   profile: Profile;
@@ -68,6 +71,7 @@ export type SavedState = {
   doneMissions: string[];
   /** Fingerprint of the answers the careers were picked for, so stale jobs can be flagged. */
   careersFor?: string;
+  account?: Account;
   /** Which version the student picked. Not set until they have chosen. */
   version?: Version;
   /** The home screen conversation, kept so the student can come back to it. */

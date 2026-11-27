@@ -94,6 +94,16 @@ export const CLASSIC_PAGES: Record<string, Look & { stickers: string[]; says: st
       { emoji: "🗣️", title: "Share it", text: "Show your favourite to a teacher and ask what they think." },
     ],
   },
+  "/account": {
+    ...GRAPE,
+    stickers: ["🎂", "📛", "🏙️", "🌟", "🎓", "💜"],
+    says: "This is your own space. Only fill in what you're happy to share.",
+    extras: [
+      { emoji: "🔒", title: "Private", text: "Your details are saved to your own account." },
+      { emoji: "👨‍👩‍👧", title: "Ask a grown-up", text: "If you are young, fill this in together with a parent." },
+      { emoji: "✏️", title: "Change anytime", text: "You can edit or clear these details whenever you like." },
+    ],
+  },
   "/feedback": {
     ...OCEAN,
     stickers: ["💌", "💬", "💛", "✍️", "🌈", "⭐"],
