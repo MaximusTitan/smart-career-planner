@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
-import type { Mood } from "./OlliePanel";
+
+/** What Ollie is doing, which changes how he moves. */
+export type Mood = "idle" | "listening" | "thinking" | "speaking";
 
 type Pose = {
   /** Head tilted to one side, in degrees. */

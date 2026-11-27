@@ -12,8 +12,8 @@ import { useStore } from "@/lib/store";
 import type { Career, ChatTurn as Turn } from "@/lib/types";
 import { CareerShowcase } from "./CareerShowcase";
 import { GoalBar } from "./GoalBar";
-import { OlliePanel, type Mood } from "./OlliePanel";
 import { OllieStage } from "./OllieStage";
+import type { Mood } from "./Owl";
 import { hoot } from "./hoot";
 import { askedTrick, TRICKS, type Trick } from "./tricks";
 import { useVoice } from "./useVoice";
@@ -74,7 +74,18 @@ export function Guide({
   goalEndpoint?: string;
   speakEndpoint?: string;
 }) {
-  const { profile, guide, goal, doneMissions, saveGuide, adoptGoal, toggleMission, updateProfile, select } = useStore();
+  const {
+    profile,
+    guide,
+    goal,
+    doneMissions,
+    saveGuide,
+    adoptGoal,
+    toggleMission,
+    updateProfile,
+    select,
+    chooseVersion,
+  } = useStore();
   // Mounts only once saved progress has loaded, so the earlier conversation is picked up here.
   const [turns, setTurns] = useState<Turn[]>(() => guide ?? []);
   const [busy, setBusy] = useState(false);
@@ -96,6 +107,8 @@ export function Guide({
   const [choosing, setChoosing] = useState(true);
   // Ollie alone fills the screen until the student chooses to type.
   const [writing, setWriting] = useState(false);
+  // The same, readable by replies that arrive after the student switched to typing.
+  const writingRef = useRef(false);
   // Set once the student tells Ollie something, so he moves aside to show his answer.
   const [told, setTold] = useState(false);
   const [trick, setTrick] = useState<Trick | null>(null);
@@ -126,6 +139,7 @@ export function Guide({
     setFailed(false);
     setChoosing(false);
     misses.current = 0;
+    writingRef.current = false;
     setWriting(false);
     setTalking(true);
   }
@@ -133,6 +147,7 @@ export function Guide({
   function startWriting() {
     stopTalking();
     setChoosing(false);
+    writingRef.current = true;
     setWriting(true);
   }
 
@@ -202,7 +217,6 @@ export function Guide({
       voice.speak("Hoo-hoo! Watch me!");
     } else if (SAYS_WRITE.test(words)) {
       startWriting();
-      voice.speak("Okay! Type it here.");
     } else if (needGrade) {
       const grade = heardGrade(words);
       if (grade) giveGrade(grade);
@@ -215,8 +229,8 @@ export function Guide({
     }
   }
 
-  // Opens the mic whenever it is the student's turn in a spoken conversation.
-  const myTurn = talking && !voice.speaking && !voice.listening && !locked && !failed;
+  // Keeps the mic open during a spoken conversation, even while Ollie talks, so the student can cut in.
+  const myTurn = talking && !voice.listening && !locked && !failed;
   const listenRef = useRef(() => {});
   useEffect(() => {
     listenRef.current = () =>
@@ -230,7 +244,6 @@ export function Guide({
   });
   useEffect(() => {
     if (!myTurn) return;
-    // A short pause, so Ollie doesn't hear the end of his own voice.
     const timer = setTimeout(() => listenRef.current(), 400);
     return () => clearTimeout(timer);
   }, [myTurn]);
@@ -277,7 +290,9 @@ export function Guide({
       // On the talking screen the job choices and the grade question have to be heard, not read.
       const choices = !writing && bot.options?.length ? `${bot.options.map((o) => o.title).join(", ")}.` : "";
       const gradeQuestion = !writing && needsMap && grade === null ? "First, which grade are you in?" : "";
-      voice.speak([bot.say, ...(bot.steps ?? []), choices, gradeQuestion || bot.question].filter(Boolean).join(" "));
+      if (!writingRef.current) {
+        voice.speak([bot.say, ...(bot.steps ?? []), choices, gradeQuestion || bot.question].filter(Boolean).join(" "));
+      }
       // The reply can ask the app to draw a roadmap, save a goal, or both.
       if (needsMap) {
         const index = finished.length - 1;
@@ -287,7 +302,7 @@ export function Guide({
       console.error(error);
       setTurns(history);
       setFailed(true);
-      if (!writing) voice.speak("Oh no, I got tangled up. Tap me to try again.");
+      if (!writingRef.current) voice.speak("Oh no, I got tangled up. Tap me to try again.");
     } finally {
       setBusy(false);
     }
@@ -338,7 +353,7 @@ export function Guide({
     } catch (error) {
       console.error(error);
       setGoalFailed(true);
-      if (!writing) voice.speak("I couldn't draw that map. Tap the button to try again.");
+      if (!writingRef.current) voice.speak("I couldn't draw that map. Tap the button to try again.");
       return null;
     } finally {
       setBuilding(null);
@@ -448,31 +463,7 @@ export function Guide({
     />
   );
 
-  const mood: Mood = voice.listening ? "listening" : locked ? "thinking" : voice.speaking ? "speaking" : "idle";
-  const lastReply = turns.findLast((t) => t.bot)?.bot;
-  const ollie = (
-    <OlliePanel
-      mood={mood}
-      canListen={voice.canListen}
-      canSpeak={voice.canSpeak}
-      muted={voice.muted}
-      problem={voice.problem}
-      disabled={locked}
-      talking={talking}
-      onTalk={talking ? stopTalking : startTalking}
-      onTap={() =>
-        voice.speaking
-          ? voice.quiet()
-          : voice.speak(
-              lastReply ? `${lastReply.say ?? ""} ${lastReply.question ?? ""}` : "What do you want to become?",
-            )
-      }
-      onMute={() => {
-        if (!voice.muted) stopTalking();
-        voice.toggleMute();
-      }}
-    />
-  );
+  const mood: Mood = locked ? "thinking" : voice.speaking ? "speaking" : voice.listening ? "listening" : "idle";
   if (!writing) {
     const last = turns.length - 1;
     const reply = turns[last]?.bot;
@@ -499,6 +490,8 @@ export function Guide({
         done={doneMissions}
         askGrade={needGrade ? giveGrade : null}
         onType={startWriting}
+        // Forgetting the choice brings back the question of which version to use.
+        onSwitch={() => chooseVersion(undefined)}
         trick={trick}
         onTrick={() => perform()}
         onSay={(text) => {
@@ -532,7 +525,6 @@ export function Guide({
   if (turns.length === 0) {
     return (
       <div className={`${wide} flex min-h-[calc(100dvh-10.5rem)] flex-col gap-4 lg:flex-row`}>
-        {ollie}
         <div className="mx-auto flex w-full max-w-2xl flex-1 flex-col items-center justify-center gap-8 text-center">
           {goalBar}
           <h1 className="text-4xl font-black text-violet-950 sm:text-5xl">What do you want to become?</h1>
@@ -566,7 +558,6 @@ export function Guide({
 
   return (
     <div className={`${wide} flex h-[calc(100dvh-10.5rem)] min-h-96 flex-col gap-3 lg:flex-row lg:gap-6`}>
-      {ollie}
       <div className={`grid min-h-0 flex-1 grid-rows-1 gap-6 ${shown ? "lg:grid-cols-2" : "mx-auto w-full max-w-2xl"}`}>
         <section aria-label="Conversation" className="flex min-h-0 min-w-0 flex-col gap-3">
           <div className="flex justify-end">

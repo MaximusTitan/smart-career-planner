@@ -111,7 +111,7 @@ function StepNav() {
 }
 
 /** A round button with its name underneath, for the corner of the top bar. */
-const bubble = "group flex w-14 flex-col sm:w-20 items-center gap-0.5 focus-visible:outline-none";
+const bubble = "group flex min-w-14 flex-col items-center gap-0.5 px-1 focus-visible:outline-none sm:min-w-20";
 
 function Bubble({ colour, label, children }: { colour: string; label: string; children: ReactNode }) {
   return (
@@ -154,10 +154,9 @@ function AccountMenu() {
             }}
             className={bubble}
           >
-            <Bubble colour="from-sky-500 to-cyan-600" label="Switch">
+            <Bubble colour="from-sky-500 to-cyan-600" label="Switch version">
               ⇄
             </Bubble>
-            <span className="sr-only">version</span>
           </button>
         )}
         <button

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { authHeaders } from "@/lib/auth-headers";
+import { cutInAt, onlyStopping } from "./interrupt";
 
 // The parts of the browser's speech recognition used here (TypeScript doesn't ship these types).
 type Recognition = {
@@ -57,6 +58,10 @@ export function useVoice(speakEndpoint = "/api/speak") {
   const player = useRef<HTMLAudioElement>(null);
   // Counts requests to speak, so audio that arrives late for old words is never played.
   const saying = useRef(0);
+  // What Ollie is saying and whether he still is, so the mic can tell his voice from the student's.
+  const spoken = useRef("");
+  const talkingNow = useRef(false);
+  const quietSince = useRef(0);
   const sounds = useRef(new Map<string, string>());
   const canListen = recognitionClass() !== undefined;
   // Ollie's voice is on every time the screen opens; muting lasts until then.
@@ -67,12 +72,17 @@ export function useVoice(speakEndpoint = "/api/speak") {
   // True when the browser refused to play sound before the page was touched.
   const [blocked, setBlocked] = useState(false);
   const startCheck = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => {
+    talkingNow.current = speaking;
+    if (!speaking) quietSince.current = Date.now();
+  }, [speaking]);
   const mutedRef = useRef(muted);
   const recognition = useRef<Recognition | null>(null);
   // Holds the sentences being spoken, so a browser can't drop them before they finish.
   const queue = useRef<SpeechSynthesisUtterance[]>([]);
 
   const quiet = useCallback(() => {
+    talkingNow.current = false;
     saying.current += 1;
     player.current?.pause();
     clearTimeout(startCheck.current);
@@ -118,7 +128,8 @@ export function useVoice(speakEndpoint = "/api/speak") {
     setBlocked(false);
     const words = speakable(text).slice(0, 900);
     if (!canSpeak || mutedRef.current || !words) return;
-    // Counts as speaking straight away, so the mic doesn't open before the sound starts.
+    spoken.current = words;
+    talkingNow.current = true;
     setSpeaking(true);
     const turn = saying.current;
     void playNatural(words, turn).catch((error: unknown) => {
@@ -204,24 +215,57 @@ export function useVoice(speakEndpoint = "/api/speak") {
   function listen(onDone: (text: string) => void, onNothing: (broken: boolean) => void) {
     const Recognizer = recognitionClass();
     if (!Recognizer) return;
-    quiet();
     stopListening();
     setProblem(null);
     const r = new Recognizer();
     let heard = "";
     let broken = false;
+    // Words at the start that were Ollie's voice, not the student's.
+    let skip = 0;
+    let cutIn = false;
+    let waiting = false;
     let pause: ReturnType<typeof setTimeout>;
+    let longest: ReturnType<typeof setTimeout>;
     const stopAfter = (ms: number) => {
       clearTimeout(pause);
       pause = setTimeout(() => r.stop(), ms);
     };
-    const longest = setTimeout(() => r.stop(), LONGEST);
+    // A short tail after he stops, since the last of his words arrive a moment late.
+    const ollieAudible = () => talkingNow.current || Date.now() - quietSince.current < 900;
+    // The time limits start only once it is the student's turn.
+    const startWaiting = () => {
+      if (waiting) return;
+      waiting = true;
+      stopAfter(START_WAIT);
+      longest = setTimeout(() => r.stop(), LONGEST);
+    };
+    const watch = setInterval(() => {
+      if (!talkingNow.current) startWaiting();
+    }, 400);
     r.lang = language();
     // Keep listening through short pauses, so a student who stops to think isn't cut off.
     r.continuous = true;
     r.interimResults = true;
     r.onresult = (e) => {
-      heard = joinHeard(Array.from(e.results, (result) => result[0].transcript));
+      const words = joinHeard(Array.from(e.results, (result) => result[0].transcript))
+        .split(/\s+/)
+        .filter(Boolean);
+      if (!cutIn && ollieAudible()) {
+        const start = cutInAt(words, spoken.current);
+        if (start === null) {
+          skip = words.length;
+          return;
+        }
+        // The student is talking over him: stop and listen.
+        cutIn = true;
+        skip = start;
+        quiet();
+        talkingNow.current = false;
+        startWaiting();
+      }
+      const mine = words.slice(skip);
+      heard = cutIn && onlyStopping(mine) ? "" : mine.join(" ");
+      startWaiting();
       stopAfter(PAUSE_WAIT);
     };
     r.onerror = (e) => {
@@ -231,11 +275,12 @@ export function useVoice(speakEndpoint = "/api/speak") {
         e.error === "not-allowed" || e.error === "service-not-allowed"
           ? "Please allow the microphone so I can hear you."
           : e.error === "no-speech"
-            ? "I didn't hear anything. Say it again."
+            ? null
             : "I couldn't hear you. You can type instead.",
       );
     };
     r.onend = () => {
+      clearInterval(watch);
       clearTimeout(pause);
       clearTimeout(longest);
       // Ignored if this listening session was cancelled or replaced.
@@ -243,16 +288,17 @@ export function useVoice(speakEndpoint = "/api/speak") {
       recognition.current = null;
       setListening(false);
       if (heard.trim()) onDone(heard);
-      else onNothing(broken);
+      // Ending while Ollie is still talking is not the student staying silent.
+      else if (broken || !talkingNow.current) onNothing(broken);
     };
     recognition.current = r;
     try {
       r.start();
       setListening(true);
-      stopAfter(START_WAIT);
+      if (!talkingNow.current) startWaiting();
     } catch {
       recognition.current = null;
-      clearTimeout(longest);
+      clearInterval(watch);
       setProblem("I couldn't start the microphone. You can type instead.");
       onNothing(true);
     }

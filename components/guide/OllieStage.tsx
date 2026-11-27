@@ -11,8 +11,7 @@ import { Confetti } from "./Confetti";
 import type { Trick } from "./tricks";
 import { MagicText } from "./MagicText";
 import { hoot } from "./hoot";
-import type { Mood } from "./OlliePanel";
-import { StandingOllie } from "./Owl";
+import { StandingOllie, type Mood } from "./Owl";
 
 const SPOKEN_STATUS: Record<Mood, string> = {
   idle: "Ollie is waiting",
@@ -75,6 +74,7 @@ export function OllieStage({
   askGrade,
   onTap,
   onType,
+  onSwitch,
   onSay,
   onGoal,
   onRetry,
@@ -98,6 +98,7 @@ export function OllieStage({
   askGrade: ((grade: number) => void) | null;
   onTap: () => void;
   onType: () => void;
+  onSwitch: () => void;
   /** Something picked on screen, handled like something said. */
   onSay: (text: string) => void;
   onGoal: (career: Partial<GuidePreview>) => void;
@@ -191,6 +192,16 @@ export function OllieStage({
         className="absolute top-4 right-4 z-30 grid size-12 place-items-center rounded-full bg-white/70 text-2xl opacity-70 shadow-sm hover:opacity-100 focus-visible:outline-4 focus-visible:outline-sky-400"
       >
         ⌨️
+      </button>
+
+      <button
+        onClick={(e) => {
+          e.stopPropagation();
+          onSwitch();
+        }}
+        className="absolute top-4 right-20 z-30 flex h-12 items-center gap-2 rounded-full bg-white/80 px-4 text-base font-extrabold text-violet-800 shadow-sm hover:bg-white focus-visible:outline-4 focus-visible:outline-sky-400"
+      >
+        <span aria-hidden>⇄</span> Switch version
       </button>
 
       {/* Ollie: big around the middle, or off to one side (the top on phones) while he shows things. */}
