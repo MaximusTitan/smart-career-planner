@@ -531,7 +531,7 @@ export function Guide({
 
   if (turns.length === 0) {
     return (
-      <div className={`${wide} flex min-h-[calc(100dvh-8.5rem)] flex-col gap-4 lg:flex-row`}>
+      <div className={`${wide} flex min-h-[calc(100dvh-10.5rem)] flex-col gap-4 lg:flex-row`}>
         {ollie}
         <div className="mx-auto flex w-full max-w-2xl flex-1 flex-col items-center justify-center gap-8 text-center">
           {goalBar}
@@ -565,7 +565,7 @@ export function Guide({
   });
 
   return (
-    <div className={`${wide} flex h-[calc(100dvh-8.5rem)] min-h-96 flex-col gap-3 lg:flex-row lg:gap-6`}>
+    <div className={`${wide} flex h-[calc(100dvh-10.5rem)] min-h-96 flex-col gap-3 lg:flex-row lg:gap-6`}>
       {ollie}
       <div className={`grid min-h-0 flex-1 grid-rows-1 gap-6 ${shown ? "lg:grid-cols-2" : "mx-auto w-full max-w-2xl"}`}>
         <section aria-label="Conversation" className="flex min-h-0 min-w-0 flex-col gap-3">
