@@ -83,6 +83,7 @@ export function useVoice() {
 
   function speak(text: string) {
     quiet();
+    setProblem(null);
     if (!canSpeak || mutedRef.current) return;
     // One sentence at a time: some browsers cut off long speech.
     const sentences = speakable(text).match(/[^.!?]+[.!?]*/g) ?? [];
@@ -90,11 +91,16 @@ export function useVoice() {
       const u = new SpeechSynthesisUtterance(sentence.trim());
       u.lang = language();
       u.pitch = 1.2;
-      if (i === 0) u.onstart = () => setSpeaking(true);
       if (i === sentences.length - 1) u.onend = () => setSpeaking(false);
-      u.onerror = () => setSpeaking(false);
+      u.onerror = (e) => {
+        setSpeaking(false);
+        // Browsers may keep a page silent until it has been touched once.
+        if (e.error === "not-allowed") setProblem("Tap me to hear my voice.");
+      };
       return u;
     });
+    // Counts as speaking straight away, so the mic doesn't open before the sound starts.
+    setSpeaking(sentences.length > 0);
     queue.current.forEach((u) => window.speechSynthesis.speak(u));
   }
 
@@ -108,8 +114,8 @@ export function useVoice() {
     } catch {}
   }
 
-  /** Listens once. Words appear through onWords as they are heard; onDone gets the final sentence. */
-  function listen(onWords: (text: string) => void, onDone: (text: string) => void) {
+  /** Listens once, until the speaker pauses. onDone gets what was said; onNothing runs if nothing was heard. */
+  function listen(onDone: (text: string) => void, onNothing: () => void) {
     const Recognizer = recognitionClass();
     if (!Recognizer) return;
     quiet();
@@ -121,7 +127,6 @@ export function useVoice() {
     r.interimResults = true;
     r.onresult = (e) => {
       heard = Array.from(e.results, (result) => result[0].transcript).join("");
-      onWords(heard);
     };
     r.onerror = (e) => {
       if (e.error === "aborted") return;
@@ -139,6 +144,7 @@ export function useVoice() {
       recognition.current = null;
       setListening(false);
       if (heard.trim()) onDone(heard);
+      else onNothing();
     };
     recognition.current = r;
     try {
@@ -147,11 +153,9 @@ export function useVoice() {
     } catch {
       recognition.current = null;
       setProblem("I couldn't start the microphone. You can type instead.");
+      onNothing();
     }
   }
-
-  /** Finishes listening and sends what was heard. */
-  const finishListening = () => recognition.current?.stop();
 
   return {
     canSpeak,
@@ -165,7 +169,6 @@ export function useVoice() {
     quiet,
     toggleMute,
     listen,
-    finishListening,
     stopListening,
   };
 }

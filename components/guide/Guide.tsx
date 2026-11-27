@@ -66,19 +66,78 @@ export function Guide({
   const latest = useRef<HTMLDivElement>(null);
   const locked = busy || building !== null;
   const voice = useVoice();
+  // A spoken conversation: after each answer Ollie listens again, until stopped or nothing is heard.
+  const [talking, setTalking] = useState(false);
+  // Until the student picks talking or writing, Ollie asks which they'd like.
+  const [choosing, setChoosing] = useState(true);
+  const inputRef = useRef<HTMLInputElement>(null);
 
   // Bring the newest exchange to the top of the chat when it starts, and again when the reply is complete.
   useEffect(() => {
     if (latest.current) list.current?.scrollTo({ top: latest.current.offsetTop, behavior: "smooth" });
   }, [turns.length, busy, building]);
 
+  function stopTalking() {
+    setTalking(false);
+    voice.stopListening();
+    voice.quiet();
+  }
+
+  function startTalking() {
+    if (voice.muted) voice.toggleMute();
+    voice.quiet();
+    voice.prime();
+    setInput("");
+    setFailed(false);
+    setChoosing(false);
+    setTalking(true);
+  }
+
+  function startWriting() {
+    stopTalking();
+    setChoosing(false);
+    inputRef.current?.focus();
+  }
+
+  const firstName = profile.name ? ` ${profile.name}` : "";
+  const greeting = turns.length
+    ? `Welcome back${firstName}! Do you want to talk or write?`
+    : `Hi${firstName}! What do you want to become? Do you want to talk or write?`;
+
+  // Ollie asks as soon as the screen opens, without waiting to be touched.
+  const greetRef = useRef(() => {});
+  useEffect(() => {
+    greetRef.current = () => voice.speak(greeting);
+  });
+  useEffect(() => {
+    const timer = setTimeout(() => greetRef.current(), 600);
+    return () => clearTimeout(timer);
+  }, []);
+
+  // Opens the mic whenever it is the student's turn in a spoken conversation.
+  const myTurn = talking && !voice.speaking && !voice.listening && !locked && !needGrade && !failed;
+  const listenRef = useRef(() => {});
+  useEffect(() => {
+    listenRef.current = () =>
+      voice.listen(
+        (text) => send(text, { spoken: true }),
+        () => setTalking(false),
+      );
+  });
+  useEffect(() => {
+    if (!myTurn) return;
+    // A short pause, so Ollie doesn't hear the end of his own voice.
+    const timer = setTimeout(() => listenRef.current(), 400);
+    return () => clearTimeout(timer);
+  }, [myTurn]);
+
   /** Asks the bot to answer the last turn. "now" carries a goal or finished mission not yet in saved state. */
   async function ask(history: Turn[], now: { goal?: Career; done?: string[]; grade?: number } = {}) {
     setBusy(true);
     setFailed(false);
     setTurns(history);
-    const answer = (bot: Partial<GuideTurn>) =>
-      setTurns([...history.slice(0, -1), { user: history[history.length - 1].user, bot }]);
+    const withReply = (bot: Partial<GuideTurn>) => [...history.slice(0, -1), { ...history[history.length - 1], bot }];
+    const answer = (bot: Partial<GuideTurn>) => setTurns(withReply(bot));
     try {
       const res = await fetch(endpoint, {
         method: "POST",
@@ -106,7 +165,7 @@ export function Guide({
       }
       if (!bot.question) throw new Error("guide reply was incomplete");
       // Only finished turns are saved, so coming back never restores half an answer.
-      const finished = [...history.slice(0, -1), { user: history[history.length - 1].user, bot }];
+      const finished = withReply(bot);
       saveGuide(finished);
       voice.speak([bot.say, ...(bot.steps ?? []), bot.question].filter(Boolean).join(" "));
       // The reply can ask the app to draw a roadmap, save a goal, or both.
@@ -124,9 +183,12 @@ export function Guide({
     }
   }
 
-  function send(text: string, now: { goal?: Career; done?: string[] } = {}) {
+  function send(text: string, now: { goal?: Career; done?: string[]; spoken?: boolean } = {}) {
     const user = text.trim().slice(0, 300);
     if (!user || locked) return;
+    // Typing or tapping ends the spoken conversation.
+    if (!now.spoken) setTalking(false);
+    setChoosing(false);
     voice.stopListening();
     voice.quiet();
     voice.prime();
@@ -135,7 +197,7 @@ export function Guide({
     setNeedGrade(null);
     setConfirmRestart(false);
     // A turn that never got an answer is replaced, so the history stays tidy.
-    void ask([...turns.filter((t) => t.bot), { user }], now);
+    void ask([...turns.filter((t) => t.bot), { user, spoken: now.spoken }], now);
   }
 
   /** Roadmaps depend on the grade, so asks for it first if the app doesn't know it. */
@@ -196,6 +258,7 @@ export function Guide({
     const next = drawn ?? (await draw({ ...career, title }, grade));
     if (!next) return;
     adoptGoal(next);
+    setTalking(false);
     voice.stopListening();
     setPicked(next.title);
     void ask([...turns.filter((t) => t.bot), { user: `🎯 I made ${next.title} my goal!` }], { goal: next, grade });
@@ -221,6 +284,7 @@ export function Guide({
     if (!confirmRestart) return setConfirmRestart(true);
     setConfirmRestart(false);
     saveGuide([]);
+    setTalking(false);
     voice.stopListening();
     voice.quiet();
     setTurns([]);
@@ -240,6 +304,7 @@ export function Guide({
       }`}
     >
       <input
+        ref={inputRef}
         value={input}
         onChange={(e) => setInput(e.target.value)}
         maxLength={300}
@@ -275,16 +340,39 @@ export function Guide({
       muted={voice.muted}
       problem={voice.problem}
       disabled={locked}
-      onTalk={() => (voice.listening ? voice.finishListening() : voice.listen(setInput, (text) => send(text)))}
+      talking={talking}
+      onTalk={talking ? stopTalking : startTalking}
       onTap={() =>
         voice.speaking
           ? voice.quiet()
           : voice.speak(
-              lastReply ? `${lastReply.say ?? ""} ${lastReply.question ?? ""}` : "What do you want to become?",
+              choosing
+                ? greeting
+                : lastReply
+                  ? `${lastReply.say ?? ""} ${lastReply.question ?? ""}`
+                  : "What do you want to become?",
             )
       }
-      onMute={voice.toggleMute}
+      onMute={() => {
+        if (!voice.muted) stopTalking();
+        voice.toggleMute();
+      }}
     />
+  );
+  const talkOrWrite = choosing && !locked && (
+    <div className="space-y-3 rounded-3xl border-2 border-violet-300 bg-white p-4 text-center">
+      <p className="text-xl font-black text-violet-950">Do you want to talk or write?</p>
+      <div className="flex flex-wrap justify-center gap-3">
+        {voice.canListen && (
+          <Button className="!py-2" onClick={startTalking}>
+            🎤 Talk
+          </Button>
+        )}
+        <Button variant="secondary" className="!py-2" onClick={startWriting}>
+          ⌨️ Write
+        </Button>
+      </div>
+    </div>
   );
   // The home screen uses more of a wide window than the other pages.
   const wide = "relative left-1/2 w-[min(80rem,calc(100vw-2rem))] -translate-x-1/2";
@@ -296,6 +384,7 @@ export function Guide({
         <div className="mx-auto flex w-full max-w-2xl flex-1 flex-col items-center justify-center gap-8 text-center">
           {goalBar}
           <h1 className="text-4xl font-black text-violet-950 sm:text-5xl">What do you want to become?</h1>
+          {talkOrWrite}
           {form(true)}
           <button
             onClick={() => send("I don't know yet")}
@@ -347,7 +436,7 @@ export function Guide({
               return (
                 <div key={i} ref={last ? latest : undefined} className="space-y-3">
                   <p className="animate-rise ml-auto w-fit max-w-[85%] rounded-3xl rounded-br-md bg-violet-600 px-4 py-2 text-lg font-bold text-white">
-                    {t.user}
+                    {t.spoken ? "🎤 Voice message" : t.user}
                   </p>
                   {(t.bot || (last && busy)) && (
                     <div className="animate-rise flex items-start gap-3" aria-live={last ? "polite" : undefined}>
@@ -506,6 +595,7 @@ export function Guide({
             </p>
           )}
 
+          {talkOrWrite}
           {form(false)}
         </section>
 

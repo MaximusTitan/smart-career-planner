@@ -46,6 +46,8 @@ export type Profile = {
 /** One exchange on the home screen: what the student said and what the bot answered. */
 export type ChatTurn = {
   user: string;
+  /** The student said this out loud, so the chat doesn't show it as text. */
+  spoken?: boolean;
   bot?: Partial<GuideTurn>;
   /** The complete roadmap drawn for this turn, when the student asked for one. */
   plan?: Career;
