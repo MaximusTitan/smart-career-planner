@@ -81,6 +81,7 @@ export function OllieStage({
   onTap,
   onType,
   onSwitch,
+  onInterrupt,
   onSay,
   onGoal,
   onRetry,
@@ -105,6 +106,8 @@ export function OllieStage({
   onTap: () => void;
   onType: () => void;
   onSwitch: () => void;
+  /** Stops Ollie so the student can talk. */
+  onInterrupt: () => void;
   /** Something picked on screen, handled like something said. */
   onSay: (text: string) => void;
   onGoal: (career: Partial<GuidePreview>) => void;
@@ -135,6 +138,20 @@ export function OllieStage({
     if (showing && !quietNow.current) hoot();
   }, [showing]);
   const board = useRef<HTMLDivElement>(null);
+  const interrupt = useRef(onInterrupt);
+  useEffect(() => {
+    interrupt.current = onInterrupt;
+  });
+  useEffect(() => {
+    if (mood !== "speaking") return;
+    const onSpace = (e: KeyboardEvent) => {
+      if (e.key !== " " || (e.target as HTMLElement).closest("button, a, input, textarea, select")) return;
+      e.preventDefault();
+      interrupt.current();
+    };
+    window.addEventListener("keydown", onSpace);
+    return () => window.removeEventListener("keydown", onSpace);
+  }, [mood]);
   const map = useRef<HTMLElement>(null);
   const reply = turn?.bot;
   const plan = turn?.plan;
@@ -448,8 +465,21 @@ export function OllieStage({
         </div>
       )}
 
+      {/* Space bar or this button cuts in, whatever the microphone can hear */}
+      {mood === "speaking" && (
+        <button
+          onClick={(e) => {
+            e.stopPropagation();
+            onInterrupt();
+          }}
+          className="animate-rise absolute bottom-3 left-1/2 z-30 -translate-x-1/2 rounded-full bg-rose-600 px-7 py-3 text-xl font-black whitespace-nowrap text-white shadow-xl hover:bg-rose-500 focus-visible:outline-4 focus-visible:outline-sky-400"
+        >
+          ✋ Stop, my turn
+        </button>
+      )}
+
       <p className="pointer-events-none absolute inset-x-0 bottom-4 text-center text-xl font-black text-violet-800">
-        {hint}
+        {mood === "speaking" ? null : hint}
       </p>
 
       <p role="status" className="sr-only">

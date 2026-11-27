@@ -17,6 +17,7 @@ import { ModeBar } from "./ModeBar";
 import type { Mood } from "./Owl";
 import { hoot } from "./hoot";
 import { askedTrick, TRICKS, type Trick } from "./tricks";
+import { useCutIn } from "./useCutIn";
 import { useVoice } from "./useVoice";
 
 // What a student might say to pick, as a whole sentence, so "I want to write books" is still an answer.
@@ -120,6 +121,8 @@ export function Guide({
     });
   // Silent turns in a row. Ollie waits through a few before he stops listening.
   const misses = useRef(0);
+  // Something said while the last answer was still arriving, sent as soon as it has.
+  const waitingWords = useRef<string | null>(null);
 
   // Bring the newest exchange to the top of the chat when it starts, and again when the reply is complete.
   useEffect(() => {
@@ -225,13 +228,32 @@ export function Guide({
     } else if (choosing && SAYS_TALK.test(words)) {
       setChoosing(false);
       voice.speak(turns.length ? "Great, let's talk!" : "Great, let's talk! What do you want to become?");
+    } else if (locked) {
+      waitingWords.current = text;
     } else {
       send(text, { spoken: true });
     }
   }
 
   // Keeps the mic open during a spoken conversation, even while Ollie talks, so the student can cut in.
-  const myTurn = talking && !voice.listening && !locked && !failed;
+  const myTurn = talking && !voice.listening && !failed && (!locked || voice.speaking);
+  // While Ollie talks, the sound of the student's voice stops him.
+  useCutIn(talking && voice.speaking && !writing, voice.cutOff);
+
+  const sendWaiting = useRef(() => {});
+  useEffect(() => {
+    sendWaiting.current = () => {
+      const words = waitingWords.current;
+      waitingWords.current = null;
+      if (words) send(words, { spoken: true });
+    };
+  });
+  useEffect(() => {
+    if (locked) return;
+    const timer = setTimeout(() => sendWaiting.current(), 0);
+    return () => clearTimeout(timer);
+  }, [locked]);
+
   const listenRef = useRef(() => {});
   useEffect(() => {
     listenRef.current = () =>
@@ -499,6 +521,10 @@ export function Guide({
         done={doneMissions}
         askGrade={needGrade ? giveGrade : null}
         onType={startWriting}
+        onInterrupt={() => {
+          voice.cutOff();
+          if (voice.canListen) setTalking(true);
+        }}
         // Forgetting the choice brings back the question of which version to use.
         onSwitch={() => chooseVersion(undefined)}
         trick={trick}

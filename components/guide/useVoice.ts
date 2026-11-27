@@ -62,6 +62,8 @@ export function useVoice(speakEndpoint = "/api/speak") {
   const spoken = useRef("");
   const talkingNow = useRef(false);
   const quietSince = useRef(0);
+  // Set when the student was heard talking over Ollie, so the words that follow count as theirs.
+  const forced = useRef(false);
   const sounds = useRef(new Map<string, string>());
   // Sentences waiting to be spoken, each with its audio already being made.
   const line = useRef<{ words: string; audio: Promise<string> }[]>([]);
@@ -132,6 +134,7 @@ export function useVoice(speakEndpoint = "/api/speak") {
     setProblem(null);
     setBlocked(false);
     spoken.current = "";
+    forced.current = false;
     more(text);
   }
 
@@ -203,6 +206,12 @@ export function useVoice(speakEndpoint = "/api/speak") {
       a.src = url;
       a.play().catch(reject);
     });
+  }
+
+  /** The student started talking: Ollie stops at once. */
+  function cutOff() {
+    forced.current = true;
+    quiet();
   }
 
   function speakOnDevice(words: string) {
@@ -299,7 +308,11 @@ export function useVoice(speakEndpoint = "/api/speak") {
       const words = joinHeard(Array.from(e.results, (result) => result[0].transcript))
         .split(/\s+/)
         .filter(Boolean);
-      if (!cutIn && ollieAudible()) {
+      if (!cutIn && forced.current) {
+        cutIn = true;
+        skip = cutInAt(words, spoken.current) ?? skip;
+        startWaiting();
+      } else if (!cutIn && ollieAudible()) {
         const start = cutInAt(words, spoken.current);
         if (start === null) {
           skip = words.length;
@@ -377,6 +390,7 @@ export function useVoice(speakEndpoint = "/api/speak") {
     speak,
     more,
     quiet,
+    cutOff,
     toggleMute,
     listen,
     stopListening,
