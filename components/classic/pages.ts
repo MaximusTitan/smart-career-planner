@@ -1,8 +1,21 @@
 /** Extra things that fill each page of the classic version, without changing the page itself. */
 export type Extra = { emoji: string; title: string; text: string };
 
-export const CLASSIC_PAGES: Record<string, { stickers: string[]; says: string; extras: Extra[] }> = {
+export type Look = {
+  /** The page's sky, top to bottom. */
+  sky: string;
+  /** Two soft clouds of colour. */
+  blobs: [string, string];
+};
+
+const GRAPE: Look = { sky: "from-violet-200 via-fuchsia-50 to-sky-200", blobs: ["bg-fuchsia-300", "bg-sky-300"] };
+const OCEAN: Look = { sky: "from-sky-200 via-cyan-50 to-violet-200", blobs: ["bg-cyan-300", "bg-violet-300"] };
+const MEADOW: Look = { sky: "from-emerald-200 via-teal-50 to-sky-200", blobs: ["bg-emerald-300", "bg-cyan-300"] };
+const BERRY: Look = { sky: "from-rose-200 via-pink-50 to-violet-200", blobs: ["bg-rose-300", "bg-fuchsia-300"] };
+
+export const CLASSIC_PAGES: Record<string, Look & { stickers: string[]; says: string; extras: Extra[] }> = {
   "/about": {
+    ...GRAPE,
     stickers: ["🎒", "⚽", "🎨", "🔬", "🎵", "📚"],
     says: "Hoo! Tell me what you love. The more you pick, the better I know you.",
     extras: [
@@ -12,6 +25,7 @@ export const CLASSIC_PAGES: Record<string, { stickers: string[]; says: string; e
     ],
   },
   "/quiz": {
+    ...OCEAN,
     stickers: ["❓", "🧩", "💡", "🎲", "⭐", "🤔"],
     says: "There are no wrong answers. Pick what feels like you.",
     extras: [
@@ -21,6 +35,7 @@ export const CLASSIC_PAGES: Record<string, { stickers: string[]; says: string; e
     ],
   },
   "/jobs": {
+    ...MEADOW,
     stickers: ["🚀", "🎮", "🩺", "✈️", "🍳", "💻"],
     says: "Look what I found! Open any job to peek inside it.",
     extras: [
@@ -30,6 +45,7 @@ export const CLASSIC_PAGES: Record<string, { stickers: string[]; says: string; e
     ],
   },
   "/detail": {
+    ...BERRY,
     stickers: ["🔍", "🛠️", "📅", "✨", "🎯", "👀"],
     says: "Could you picture yourself doing this for a day?",
     extras: [
@@ -39,6 +55,7 @@ export const CLASSIC_PAGES: Record<string, { stickers: string[]; says: string; e
     ],
   },
   "/map": {
+    ...MEADOW,
     stickers: ["🗺️", "🧭", "⛰️", "🏁", "🌳", "👣"],
     says: "Big adventures are walked one step at a time.",
     extras: [
@@ -48,6 +65,7 @@ export const CLASSIC_PAGES: Record<string, { stickers: string[]; says: string; e
     ],
   },
   "/compare": {
+    ...OCEAN,
     stickers: ["⚖️", "🤝", "🥇", "🥈", "💭", "⭐"],
     says: "Which one makes your eyes light up?",
     extras: [
@@ -57,6 +75,7 @@ export const CLASSIC_PAGES: Record<string, { stickers: string[]; says: string; e
     ],
   },
   "/plan": {
+    ...GRAPE,
     stickers: ["🏆", "🎯", "✅", "🎉", "🌟", "💪"],
     says: "Your very own plan! I'm proud of you.",
     extras: [
@@ -66,6 +85,7 @@ export const CLASSIC_PAGES: Record<string, { stickers: string[]; says: string; e
     ],
   },
   "/saved": {
+    ...BERRY,
     stickers: ["⚡", "💎", "📌", "🌟", "🗃️", "💜"],
     says: "Your treasure chest of favourite jobs.",
     extras: [
@@ -75,6 +95,7 @@ export const CLASSIC_PAGES: Record<string, { stickers: string[]; says: string; e
     ],
   },
   "/feedback": {
+    ...OCEAN,
     stickers: ["💌", "💬", "💛", "✍️", "🌈", "⭐"],
     says: "I'm all ears. Well, all feathers!",
     extras: [
