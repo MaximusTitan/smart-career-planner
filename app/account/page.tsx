@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { Field, FormError } from "@/components/AuthForm";
 import { Loading } from "@/components/Loading";
 import { Ollie } from "@/components/Ollie";
@@ -19,6 +20,7 @@ export default function MyAccount() {
 
 // Mounts once saved progress has loaded, so the boxes start with what was saved.
 function AccountForm() {
+  const router = useRouter();
   const { user } = useAuth();
   const { profile, account, saveAccount } = useStore();
   const [name, setName] = useState(profile.name);
@@ -33,6 +35,9 @@ function AccountForm() {
     setResult(null);
   };
 
+  // Back to where they came from, or home if this page was opened directly.
+  const goBack = () => (window.history.length > 1 ? router.back() : router.push("/"));
+
   async function save(e: React.FormEvent) {
     e.preventDefault();
     setResult("saving");
@@ -41,6 +46,9 @@ function AccountForm() {
 
   return (
     <div className="mx-auto max-w-2xl space-y-5">
+      <Button variant="secondary" className="!py-2" onClick={goBack}>
+        ← Back
+      </Button>
       <div className="flex items-center gap-4">
         <Ollie size={96} />
         <div>
@@ -128,6 +136,9 @@ function AccountForm() {
               ✅ Saved!
             </p>
           )}
+          <Button type="button" variant="ghost" className="w-full" onClick={goBack}>
+            ← Go back
+          </Button>
         </form>
       </Card>
     </div>
