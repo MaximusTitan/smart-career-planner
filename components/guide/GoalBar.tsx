@@ -27,7 +27,7 @@ export function GoalBar({
   return (
     <section
       aria-label="My goal"
-      className="w-full space-y-2 rounded-3xl border-2 border-orange-300 bg-white p-3 text-left"
+      className="w-full space-y-2 rounded-3xl border-2 border-violet-300 bg-white p-3 text-left"
     >
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
         <p className="text-lg font-black text-violet-950">
@@ -53,7 +53,7 @@ export function GoalBar({
       </div>
       {next ? (
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="min-w-0 flex-1 text-base font-bold text-amber-900">⭐ Next mission: {next}</p>
+          <p className="min-w-0 flex-1 text-base font-bold text-violet-900">⭐ Next mission: {next}</p>
           <span className="flex gap-2">
             <Button
               variant="secondary"

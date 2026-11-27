@@ -28,7 +28,7 @@ export function CareerShowcase({
 
   return (
     <article className="animate-rise overflow-hidden rounded-3xl border-2 border-violet-100 bg-white shadow-lg">
-      <header className="bg-gradient-to-br from-violet-600 via-violet-500 to-brand-orange px-5 py-6 text-white">
+      <header className="bg-gradient-to-br from-violet-600 via-violet-500 to-violet-400 px-5 py-6 text-white">
         <div className="flex items-center gap-4">
           <span aria-hidden className="animate-float text-6xl">
             {career.emoji}

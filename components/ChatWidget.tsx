@@ -153,7 +153,7 @@ function Bubble({ role, children }: { role: ChatMessage["role"]; children: React
     <div className={`flex ${mine ? "justify-end" : "justify-start"}`}>
       <p
         className={`max-w-[85%] rounded-2xl px-4 py-2 text-lg whitespace-pre-wrap ${
-          mine ? "bg-orange-100 text-slate-900" : "bg-violet-100 text-violet-950"
+          mine ? "bg-sky-100 text-slate-900" : "bg-violet-100 text-violet-950"
         }`}
       >
         {children}

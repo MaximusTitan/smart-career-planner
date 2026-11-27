@@ -36,7 +36,7 @@ export function Roadmap({
                 finished
                   ? "bg-emerald-500 text-white"
                   : current
-                    ? "bg-orange-500 text-white ring-4 ring-orange-200"
+                    ? "bg-orange-500 text-white ring-4 ring-violet-200"
                     : last
                       ? "bg-emerald-500 text-white"
                       : "border-2 border-violet-300 bg-white text-violet-700"
@@ -44,7 +44,7 @@ export function Roadmap({
             >
               {finished ? "✓" : last ? "🏁" : i + 1}
             </span>
-            <Card className={`space-y-4 ${current ? "border-orange-400 ring-4 ring-orange-100" : ""}`}>
+            <Card className={`space-y-4 ${current ? "border-violet-500 ring-4 ring-violet-100" : ""}`}>
               <div className="flex flex-wrap items-center gap-3">
                 <h2 className="text-2xl font-black text-violet-900">{stage.grade}</h2>
                 {current && (

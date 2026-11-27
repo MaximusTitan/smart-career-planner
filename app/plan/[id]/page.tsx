@@ -36,7 +36,7 @@ async function SharedPlan({ params }: { params: PageProps<"/plan/[id]">["params"
       <p className="rounded-2xl bg-sky-100 p-3 text-center text-lg font-bold text-sky-900">
         👋 You&apos;re looking at a plan {plan.name ? `${plan.name} ` : "a student "}shared with you. This page is read-only.
       </p>
-      <Card className="space-y-4 border-4 border-orange-300">
+      <Card className="space-y-4 border-4 border-violet-300">
         <p className="text-base font-semibold text-slate-600">
           {plan.name || "A student"}
           {plan.grade ? ` | Grade ${plan.grade}` : ""}

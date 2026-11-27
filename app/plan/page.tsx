@@ -49,7 +49,7 @@ export default function MyPlan() {
 
   return (
     <div className="mx-auto max-w-3xl space-y-5">
-      <Card className="space-y-5 border-4 border-orange-300 bg-white">
+      <Card className="space-y-5 border-4 border-violet-300 bg-white">
         <div>
           <p className="text-lg font-bold text-violet-700">
             My Dream Job Plan 📝

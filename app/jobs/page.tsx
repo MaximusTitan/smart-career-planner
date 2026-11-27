@@ -38,8 +38,8 @@ export default function Jobs() {
       </div>
 
       {stale && (
-        <div role="status" className="flex flex-wrap items-center justify-between gap-3 rounded-3xl bg-amber-100 p-4">
-          <p className="text-lg font-bold text-amber-900">
+        <div role="status" className="flex flex-wrap items-center justify-between gap-3 rounded-3xl bg-sky-100 p-4">
+          <p className="text-lg font-bold text-sky-900">
             You changed your answers, so these jobs are from before. Want fresh ones?
           </p>
           <Button onClick={() => findJobs()} disabled={loading}>

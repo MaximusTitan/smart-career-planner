@@ -53,7 +53,7 @@ export default function Detail() {
         </div>
       </div>
 
-      <p className="rounded-2xl bg-amber-100 p-4 text-xl font-bold text-amber-950">💛 {selected.whyFit}</p>
+      <p className="rounded-2xl bg-violet-100 p-4 text-xl font-bold text-violet-950">💛 {selected.whyFit}</p>
 
       <div className="grid gap-4 md:grid-cols-2">
         <Card>

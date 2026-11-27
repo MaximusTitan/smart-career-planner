@@ -85,5 +85,5 @@ export const FIT_LABEL = { great: "Great fit", good: "Good fit", maybe: "Worth a
 export const FIT_STYLE = {
   great: "bg-emerald-100 text-emerald-800",
   good: "bg-sky-100 text-sky-800",
-  maybe: "bg-amber-100 text-amber-800",
+  maybe: "bg-violet-100 text-violet-800",
 } as const;

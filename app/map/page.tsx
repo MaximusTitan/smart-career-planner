@@ -35,8 +35,8 @@ export default function AdventureMap() {
       </div>
 
       {stale && (
-        <div role="status" className="flex flex-wrap items-center justify-between gap-3 rounded-3xl bg-amber-100 p-4">
-          <p className="text-lg font-bold text-amber-900">
+        <div role="status" className="flex flex-wrap items-center justify-between gap-3 rounded-3xl bg-sky-100 p-4">
+          <p className="text-lg font-bold text-sky-900">
             This map was made for a different grade. Want a fresh one for Grade {profile.grade}?
           </p>
           <Button onClick={() => findJobs()} disabled={loading}>
