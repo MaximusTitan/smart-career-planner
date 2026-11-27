@@ -7,6 +7,8 @@ import type { GuidePreview } from "@/lib/guide";
 import { GRADES } from "@/lib/options";
 import type { Career, ChatTurn } from "@/lib/types";
 import { CareerShowcase } from "./CareerShowcase";
+import { Confetti } from "./Confetti";
+import type { Trick } from "./tricks";
 import { MagicText } from "./MagicText";
 import { hoot } from "./hoot";
 import type { Mood } from "./OlliePanel";
@@ -51,8 +53,7 @@ const MIDDLE = [
 ];
 // While showing things he stays on one side, so he never covers them.
 const HEIGHTS = [52, 38, 66];
-// Real owls sit still for a good while between flights.
-const FLY_EVERY = 11000;
+const FLY_EVERY = 7500;
 
 const SPARKLES = ["left-[24%] top-[10%]", "right-[25%] top-[12%]", "left-[27%] top-[86%]", "right-[28%] top-[84%]"];
 
@@ -77,6 +78,8 @@ export function OllieStage({
   onSay,
   onGoal,
   onRetry,
+  trick,
+  onTrick,
 }: {
   mood: Mood;
   /** True once the student has told Ollie something. */
@@ -100,6 +103,9 @@ export function OllieStage({
   onGoal: (career: Partial<GuidePreview>) => void;
   /** Draws a roadmap again after it failed or was interrupted. */
   onRetry: () => void;
+  /** The latest bit of fun Ollie was asked to do. */
+  trick: Trick | null;
+  onTrick: () => void;
 }) {
   // Ollie flies somewhere new every few seconds, and swaps sides with each new answer.
   const [hop, setHop] = useState(0);
@@ -228,12 +234,29 @@ export function OllieStage({
               ✨
             </span>
           )}
+          {/* Ollie dresses up for the job he is showing */}
+          {showing && (plan?.emoji ?? reply?.preview?.emoji) && (
+            <span
+              key={plan?.emoji ?? reply?.preview?.emoji}
+              aria-hidden
+              className="animate-rise pointer-events-none absolute -top-5 right-0 z-10 lg:-top-8"
+            >
+              <span className="animate-float block text-3xl drop-shadow-lg lg:text-7xl">
+                {plan?.emoji ?? reply?.preview?.emoji}
+              </span>
+            </span>
+          )}
           <button
             aria-label="Ollie the owl"
-            onClick={() => hoot()}
+            onClick={() => {
+              hoot();
+              onTrick();
+            }}
             className="relative w-full rounded-[3rem] focus-visible:outline-4"
           >
-            <StandingOllie mood={mood} flying={flying} className="h-auto w-full" />
+            <span key={trick?.count ?? 0} className={`block ${trick ? `ollie-${trick.name}` : ""}`}>
+              <StandingOllie mood={mood} flying={flying} className="h-auto w-full" />
+            </span>
           </button>
         </div>
 
@@ -249,6 +272,9 @@ export function OllieStage({
             ))}
         </div>
       </div>
+
+      {/* A shower of confetti when a new roadmap arrives */}
+      {plan && <Confetti key={`${turnNumber}-${plan.title}`} />}
 
       {/* The magic board: Ollie's words and whatever he has to show. */}
       {showing && (

@@ -12,19 +12,26 @@ type Pose = {
   ruffled: boolean;
   /** Eyes half closed, as owls do when content. */
   drowsy: boolean;
+  wink: boolean;
+  /** A little jump on the branch. */
+  hop: boolean;
+  /** A quick shake of the wings without leaving the perch. */
+  flutter: boolean;
 };
 
-const STILL: Pose = { tilt: 0, turn: 0, ruffled: false, drowsy: false };
+const STILL: Pose = { tilt: 0, turn: 0, ruffled: false, drowsy: false, wink: false, hop: false, flutter: false };
 
 const IDLE_HABITS: Partial<Pose>[] = [
   { turn: -1 },
   { turn: 1 },
-  { tilt: 18 },
-  { tilt: -18 },
+  { tilt: 20 },
+  { tilt: -20 },
   { ruffled: true },
   { drowsy: true },
-  {},
-  {},
+  { wink: true, tilt: 10 },
+  { hop: true },
+  { hop: true, flutter: true },
+  { flutter: true },
 ];
 
 const between = (low: number, high: number) => low + Math.random() * (high - low);
@@ -57,9 +64,9 @@ function useOwlManners(mood: Mood, flying: boolean) {
         timer = setTimeout(
           () => {
             setPose(STILL);
-            timer = setTimeout(act, between(1200, 3500));
+            timer = setTimeout(act, between(500, 1800));
           },
-          between(900, 2200),
+          between(700, 1500),
         );
       }
     };
@@ -112,7 +119,7 @@ export function StandingOllie({
       viewBox="0 0 240 300"
       role="img"
       aria-label="Ollie the owl"
-      className={`overflow-visible ${className}`}
+      className={`overflow-visible ${pose.hop ? "owl-hop" : ""} ${className}`}
     >
       <defs>
         <radialGradient id={`${id}body`} cx="0.5" cy="0.35" r="0.75">
@@ -146,7 +153,7 @@ export function StandingOllie({
       {/* tail */}
       <path d="M96 232 L88 296 L104 280 L112 300 L120 282 L128 300 L136 280 L152 296 L144 232 Z" fill="#4e3422" />
 
-      {flying && (
+      {(flying || pose.flutter) && (
         <g>
           {[false, true].map((mirrored) => (
             <g key={String(mirrored)} transform={mirrored ? "matrix(-1 0 0 1 240 0)" : undefined}>
@@ -184,6 +191,7 @@ export function StandingOllie({
         </g>
 
         {!flying &&
+          !pose.flutter &&
           [false, true].map((mirrored) => (
             <g key={String(mirrored)} transform={mirrored ? "matrix(-1 0 0 1 240 0)" : undefined}>
               <path d={FOLDED_WING} fill="#6d4a30" stroke="#4e3422" strokeWidth="2" />
@@ -235,7 +243,10 @@ export function StandingOllie({
                     <circle cx={cx - 6} cy="99" r="2" fill="#fff" opacity="0.7" />
                   </g>
                   {/* eyelid, drawn down from above */}
-                  <g className="owl-lid-rest" style={{ transform: `translateY(${pose.drowsy ? 28 : 0}px)` }}>
+                  <g
+                    className="owl-lid-rest"
+                    style={{ transform: `translateY(${pose.wink && cx === 156 ? 54 : pose.drowsy ? 28 : 0}px)` }}
+                  >
                     <g className="owl-blink">
                       <rect x={cx - 28} y="12" width="56" height="54" rx="22" fill="#c9a67c" />
                       <path d={`M${cx - 24} 64 q24 8 48 0`} stroke="#7a5536" strokeWidth="3" fill="none" />

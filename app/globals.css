@@ -239,3 +239,76 @@ input:-webkit-autofill:focus {
     transform: translateY(-5vh) rotate(6deg);
   }
 }
+
+/* Fun: hops on the perch, tricks on request, and confetti. */
+.owl-hop {
+  animation: ollie-jump 0.7s ease-in-out;
+}
+
+.ollie-dance {
+  animation: ollie-dance 1.6s ease-in-out;
+}
+
+.ollie-spin {
+  animation: ollie-spin 1.1s ease-in-out;
+}
+
+.ollie-flip {
+  animation: ollie-flip 1.2s ease-in-out;
+}
+
+.ollie-jump {
+  animation: ollie-jump 0.8s ease-in-out 2;
+}
+
+@keyframes ollie-dance {
+  15%,
+  55% {
+    transform: translateX(-12%) rotate(-14deg);
+  }
+  35%,
+  75% {
+    transform: translateX(12%) rotate(14deg);
+  }
+  90% {
+    transform: translateY(-10%);
+  }
+}
+
+@keyframes ollie-spin {
+  50% {
+    transform: rotateY(180deg) scale(1.1);
+  }
+  to {
+    transform: rotateY(360deg);
+  }
+}
+
+@keyframes ollie-flip {
+  50% {
+    transform: translateY(-30%) rotate(180deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes ollie-jump {
+  40% {
+    transform: translateY(-9%) scale(0.97, 1.05);
+  }
+  75% {
+    transform: translateY(1%) scale(1.04, 0.95);
+  }
+}
+
+.confetti-piece {
+  animation: confetti-fall ease-in forwards;
+}
+
+@keyframes confetti-fall {
+  to {
+    transform: translateY(110vh) rotate(540deg);
+    opacity: 0;
+  }
+}

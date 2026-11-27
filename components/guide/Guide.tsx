@@ -14,6 +14,8 @@ import { CareerShowcase } from "./CareerShowcase";
 import { GoalBar } from "./GoalBar";
 import { OlliePanel, type Mood } from "./OlliePanel";
 import { OllieStage } from "./OllieStage";
+import { hoot } from "./hoot";
+import { askedTrick, TRICKS, type Trick } from "./tricks";
 import { useVoice } from "./useVoice";
 
 // What a student might say to pick, as a whole sentence, so "I want to write books" is still an answer.
@@ -96,6 +98,12 @@ export function Guide({
   const [writing, setWriting] = useState(false);
   // Set once the student tells Ollie something, so he moves aside to show his answer.
   const [told, setTold] = useState(false);
+  const [trick, setTrick] = useState<Trick | null>(null);
+  const perform = (name?: Trick["name"]) =>
+    setTrick((t) => {
+      const count = (t?.count ?? 0) + 1;
+      return { name: name ?? TRICKS[count % TRICKS.length], count };
+    });
   // Silent turns in a row. Ollie waits through a few before he stops listening.
   const misses = useRef(0);
 
@@ -186,7 +194,13 @@ export function Guide({
       .trim()
       .toLowerCase()
       .replace(/[.!?,]+$/, "");
-    if (SAYS_WRITE.test(words)) {
+    const asked = askedTrick(words);
+    if (asked) {
+      // Just for fun, so no AI call is spent on it.
+      perform(asked);
+      hoot();
+      voice.speak("Hoo-hoo! Watch me!");
+    } else if (SAYS_WRITE.test(words)) {
       startWriting();
       voice.speak("Okay! Type it here.");
     } else if (needGrade) {
@@ -485,6 +499,8 @@ export function Guide({
         done={doneMissions}
         askGrade={needGrade ? giveGrade : null}
         onType={startWriting}
+        trick={trick}
+        onTrick={() => perform()}
         onSay={(text) => {
           if (locked) return;
           send(text);
