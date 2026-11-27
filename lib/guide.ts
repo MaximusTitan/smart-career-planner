@@ -1,6 +1,7 @@
 import { Output, streamText } from "ai";
 import { z } from "zod";
 import { KID_RULES, MODEL } from "./ai";
+import { JOB_LIBRARY_RULES } from "./job-library";
 
 /**
  * The conversation engine behind the home screen: the bot leads, one question at a time,
@@ -135,6 +136,8 @@ export function streamGuideTurn({ turns, name, grade, goal }: z.infer<typeof gui
     model: MODEL,
     output: Output.object({ schema: turnSchema }),
     system: `${ENGINE_RULES}
+
+${JOB_LIBRARY_RULES}
 
 Student's first name: ${name || "unknown"}
 Grade: ${grade ?? "unknown"}
