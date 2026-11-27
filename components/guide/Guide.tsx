@@ -15,6 +15,11 @@ import { GoalBar } from "./GoalBar";
 import { OlliePanel, type Mood } from "./OlliePanel";
 import { useVoice } from "./useVoice";
 
+// What a student might say to pick, as a whole sentence, so "I want to write books" is still an answer.
+const LEAD = "(?:i (?:want|would like|like) to |i'?ll |i will |let me |let'?s |i )?";
+const SAYS_WRITE = new RegExp(`^${LEAD}(?:write|writing|type|typing)(?: please| it| now)?$`);
+const SAYS_TALK = new RegExp(`^${LEAD}(?:talk|talking|speak|speaking)(?: please| to you| now)?$`);
+
 /** What the bot needs to know about the goal to guide the next mission. */
 function goalContext(goal: Career | undefined, done: string[]) {
   if (!goal) return undefined;
@@ -70,7 +75,10 @@ export function Guide({
   const [talking, setTalking] = useState(false);
   // Until the student picks talking or writing, Ollie asks which they'd like.
   const [choosing, setChoosing] = useState(true);
-  const inputRef = useRef<HTMLInputElement>(null);
+  // The text box stays out of sight until the student chooses to write.
+  const [writing, setWriting] = useState(false);
+  // Silent turns in a row. Ollie waits through a few before he stops listening.
+  const misses = useRef(0);
 
   // Bring the newest exchange to the top of the chat when it starts, and again when the reply is complete.
   useEffect(() => {
@@ -90,13 +98,15 @@ export function Guide({
     setInput("");
     setFailed(false);
     setChoosing(false);
+    misses.current = 0;
+    setWriting(false);
     setTalking(true);
   }
 
   function startWriting() {
     stopTalking();
     setChoosing(false);
-    inputRef.current?.focus();
+    setWriting(true);
   }
 
   const firstName = profile.name ? ` ${profile.name}` : "";
@@ -104,15 +114,68 @@ export function Guide({
     ? `Welcome back${firstName}! Do you want to talk or write?`
     : `Hi${firstName}! What do you want to become? Do you want to talk or write?`;
 
-  // Ollie asks as soon as the screen opens, without waiting to be touched.
+  // Ollie asks as soon as the screen opens, then listens for the answer, without waiting to be touched.
   const greetRef = useRef(() => {});
   useEffect(() => {
-    greetRef.current = () => voice.speak(greeting);
+    greetRef.current = () => {
+      voice.speak(greeting);
+      if (voice.canListen && !voice.muted) setTalking(true);
+    };
   });
+  // Starting to type chooses writing, with no tap needed.
+  const typeRef = useRef((key: string) => void key);
+  useEffect(() => {
+    typeRef.current = (key) => {
+      startWriting();
+      setInput(key);
+    };
+  });
+  const showBox = writing || !voice.canListen;
+  useEffect(() => {
+    if (showBox) return;
+    const onKey = (e: KeyboardEvent) => {
+      const onControl = (e.target as HTMLElement).closest("button, a, input, textarea, select");
+      if (e.key.length !== 1 || e.key === " " || e.metaKey || e.ctrlKey || e.altKey || onControl) return;
+      e.preventDefault();
+      typeRef.current(e.key);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [showBox]);
+
+  // If the browser held the sound back, say it again at the first touch or key press.
+  const sayAgain = useRef(() => {});
+  useEffect(() => {
+    sayAgain.current = () => voice.speak(greeting);
+  });
+  useEffect(() => {
+    if (!voice.blocked || !choosing) return;
+    const again = () => sayAgain.current();
+    window.addEventListener("pointerdown", again, { once: true });
+    return () => window.removeEventListener("pointerdown", again);
+  }, [voice.blocked, choosing]);
   useEffect(() => {
     const timer = setTimeout(() => greetRef.current(), 600);
     return () => clearTimeout(timer);
   }, []);
+
+  /** Acts on something said aloud: picking talk or write, or an answer for the chat. */
+  function hear(text: string) {
+    misses.current = 0;
+    const words = text
+      .trim()
+      .toLowerCase()
+      .replace(/[.!?,]+$/, "");
+    if (SAYS_WRITE.test(words)) {
+      startWriting();
+      voice.speak("Okay! Write it in the box.");
+    } else if (choosing && SAYS_TALK.test(words)) {
+      setChoosing(false);
+      voice.speak(turns.length ? "Great, let's talk!" : "Great, let's talk! What do you want to become?");
+    } else {
+      send(text, { spoken: true });
+    }
+  }
 
   // Opens the mic whenever it is the student's turn in a spoken conversation.
   const myTurn = talking && !voice.speaking && !voice.listening && !locked && !needGrade && !failed;
@@ -120,8 +183,13 @@ export function Guide({
   useEffect(() => {
     listenRef.current = () =>
       voice.listen(
-        (text) => send(text, { spoken: true }),
-        () => setTalking(false),
+        (text) => hear(text),
+        (broken) => {
+          misses.current += 1;
+          if (broken || misses.current >= 3) setTalking(false);
+          // Without a working microphone, writing is the way forward.
+          if (broken) setWriting(true);
+        },
       );
   });
   useEffect(() => {
@@ -293,31 +361,43 @@ export function Guide({
     setInput("");
   }
 
-  const form = (big: boolean) => (
-    <form
-      onSubmit={(e) => {
-        e.preventDefault();
-        send(input);
-      }}
-      className={`flex w-full items-center gap-2 rounded-full border-2 border-violet-300 bg-white shadow-lg focus-within:border-violet-600 ${
-        big ? "p-2" : "p-1.5"
-      }`}
-    >
-      <input
-        ref={inputRef}
-        value={input}
-        onChange={(e) => setInput(e.target.value)}
-        maxLength={300}
-        autoFocus={big}
-        aria-label={big ? "What do you want to become?" : "Your answer"}
-        placeholder={big ? "" : "Or type your own answer…"}
-        className={`min-w-0 flex-1 bg-transparent px-4 font-semibold focus:outline-none ${big ? "py-3 text-2xl" : "py-2 text-lg"}`}
-      />
-      <Button type="submit" disabled={locked || !input.trim()} aria-label="Send" className="!px-5 !py-2">
-        →
-      </Button>
-    </form>
-  );
+  // Only the student's choice brings up the text box.
+  const form = (big: boolean) =>
+    !showBox ? (
+      !choosing && (
+        <Button variant="ghost" className="self-center !py-1 text-base" onClick={startWriting}>
+          ⌨️ Write instead
+        </Button>
+      )
+    ) : (
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          send(input);
+        }}
+        className={`flex w-full items-center gap-2 rounded-full border-2 border-violet-300 bg-white shadow-lg focus-within:border-violet-600 ${
+          big ? "p-2" : "p-1.5"
+        }`}
+      >
+        <input
+          value={input}
+          onChange={(e) => {
+            // Writing was chosen simply by starting to type.
+            if (talking) stopTalking();
+            setChoosing(false);
+            setInput(e.target.value);
+          }}
+          maxLength={300}
+          autoFocus
+          aria-label={big ? "What do you want to become?" : "Your answer"}
+          placeholder={big ? "" : "Or type your own answer…"}
+          className={`min-w-0 flex-1 bg-transparent px-4 font-semibold focus:outline-none ${big ? "py-3 text-2xl" : "py-2 text-lg"}`}
+        />
+        <Button type="submit" disabled={locked || !input.trim()} aria-label="Send" className="!px-5 !py-2">
+          →
+        </Button>
+      </form>
+    );
 
   const goalBar = goal && (
     <GoalBar

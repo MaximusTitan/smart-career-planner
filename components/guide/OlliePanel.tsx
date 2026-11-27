@@ -89,7 +89,7 @@ export function OlliePanel({
         )}
         <p className="text-xs font-semibold text-slate-500 lg:text-sm">
           {canListen
-            ? "I listen after each answer until you tap Stop. Your browser processes your voice, so don't say your address or school."
+            ? "I listen after I speak. Type or tap Stop to turn the mic off. Your browser processes your voice, so don't say your address or school."
             : "To talk to me, try Chrome, Edge or Safari."}
         </p>
       </div>

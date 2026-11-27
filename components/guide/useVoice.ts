@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 // The parts of the browser's speech recognition used here (TypeScript doesn't ship these types).
 type Recognition = {
   lang: string;
+  continuous: boolean;
   interimResults: boolean;
   onresult: ((e: { results: ArrayLike<ArrayLike<{ transcript: string }> & { isFinal: boolean }> }) => void) | null;
   onerror: ((e: { error: string }) => void) | null;
@@ -30,7 +31,21 @@ function savedMuted() {
   }
 }
 
-const language = () => (navigator.language.startsWith("en") ? navigator.language : "en-US");
+// How long to wait for someone to start, and how long a quiet gap means they have finished.
+const START_WAIT = 9000;
+const PAUSE_WAIT = 2200;
+const LONGEST = 30000;
+
+/** Indian English for students in India, whatever the browser's own setting, as it hears the accent better. */
+function language() {
+  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  if (zone === "Asia/Kolkata" || zone === "Asia/Calcutta") return "en-IN";
+  return navigator.language.startsWith("en") ? navigator.language : "en-US";
+}
+
+/** Joins the pieces heard so far. Some phones repeat everything in each new piece, so repeats are dropped. */
+const joinHeard = (pieces: string[]) =>
+  pieces.reduce((all, piece) => (all && piece.trim().startsWith(all.trim()) ? piece : all + piece), "");
 
 /** Emojis are for the eyes: the voice would read their names out. */
 const speakable = (text: string) => text.replace(/[\p{Extended_Pictographic}‍️]/gu, "").trim();
@@ -46,12 +61,16 @@ export function useVoice() {
   const [speaking, setSpeaking] = useState(false);
   const [listening, setListening] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+  // True when the browser refused to play sound before the page was touched.
+  const [blocked, setBlocked] = useState(false);
+  const startCheck = useRef<ReturnType<typeof setTimeout>>(undefined);
   const mutedRef = useRef(muted);
   const recognition = useRef<Recognition | null>(null);
   // Holds the sentences being spoken, so a browser can't drop them before they finish.
   const queue = useRef<SpeechSynthesisUtterance[]>([]);
 
   const quiet = useCallback(() => {
+    clearTimeout(startCheck.current);
     queue.current = [];
     if (typeof window !== "undefined") window.speechSynthesis?.cancel();
     setSpeaking(false);
@@ -84,6 +103,7 @@ export function useVoice() {
   function speak(text: string) {
     quiet();
     setProblem(null);
+    setBlocked(false);
     if (!canSpeak || mutedRef.current) return;
     // One sentence at a time: some browsers cut off long speech.
     const sentences = speakable(text).match(/[^.!?]+[.!?]*/g) ?? [];
@@ -91,17 +111,31 @@ export function useVoice() {
       const u = new SpeechSynthesisUtterance(sentence.trim());
       u.lang = language();
       u.pitch = 1.2;
-      if (i === sentences.length - 1) u.onend = () => setSpeaking(false);
+      u.onstart = () => clearTimeout(startCheck.current);
+      if (i === sentences.length - 1)
+        u.onend = () => {
+          clearTimeout(startCheck.current);
+          setSpeaking(false);
+        };
       u.onerror = (e) => {
+        clearTimeout(startCheck.current);
         setSpeaking(false);
         // Browsers may keep a page silent until it has been touched once.
-        if (e.error === "not-allowed") setProblem("Tap me to hear my voice.");
+        if (e.error === "not-allowed") {
+          setBlocked(true);
+          setProblem("Tap me to hear my voice.");
+        }
       };
       return u;
     });
     // Counts as speaking straight away, so the mic doesn't open before the sound starts.
     setSpeaking(sentences.length > 0);
     queue.current.forEach((u) => window.speechSynthesis.speak(u));
+    // If the sound never starts, don't leave the conversation waiting for it to end.
+    startCheck.current = setTimeout(() => {
+      setSpeaking(false);
+      setBlocked(true);
+    }, 5000);
   }
 
   function toggleMute() {
@@ -114,8 +148,11 @@ export function useVoice() {
     } catch {}
   }
 
-  /** Listens once, until the speaker pauses. onDone gets what was said; onNothing runs if nothing was heard. */
-  function listen(onDone: (text: string) => void, onNothing: () => void) {
+  /**
+   * Listens until the speaker has clearly finished. onDone gets what was said.
+   * onNothing runs if nothing was heard; "broken" means the microphone can't be used at all.
+   */
+  function listen(onDone: (text: string) => void, onNothing: (broken: boolean) => void) {
     const Recognizer = recognitionClass();
     if (!Recognizer) return;
     quiet();
@@ -123,13 +160,24 @@ export function useVoice() {
     setProblem(null);
     const r = new Recognizer();
     let heard = "";
+    let broken = false;
+    let pause: ReturnType<typeof setTimeout>;
+    const stopAfter = (ms: number) => {
+      clearTimeout(pause);
+      pause = setTimeout(() => r.stop(), ms);
+    };
+    const longest = setTimeout(() => r.stop(), LONGEST);
     r.lang = language();
+    // Keep listening through short pauses, so a student who stops to think isn't cut off.
+    r.continuous = true;
     r.interimResults = true;
     r.onresult = (e) => {
-      heard = Array.from(e.results, (result) => result[0].transcript).join("");
+      heard = joinHeard(Array.from(e.results, (result) => result[0].transcript));
+      stopAfter(PAUSE_WAIT);
     };
     r.onerror = (e) => {
       if (e.error === "aborted") return;
+      broken = e.error !== "no-speech";
       setProblem(
         e.error === "not-allowed" || e.error === "service-not-allowed"
           ? "Please allow the microphone so I can hear you."
@@ -139,21 +187,25 @@ export function useVoice() {
       );
     };
     r.onend = () => {
+      clearTimeout(pause);
+      clearTimeout(longest);
       // Ignored if this listening session was cancelled or replaced.
       if (recognition.current !== r) return;
       recognition.current = null;
       setListening(false);
       if (heard.trim()) onDone(heard);
-      else onNothing();
+      else onNothing(broken);
     };
     recognition.current = r;
     try {
       r.start();
       setListening(true);
+      stopAfter(START_WAIT);
     } catch {
       recognition.current = null;
+      clearTimeout(longest);
       setProblem("I couldn't start the microphone. You can type instead.");
-      onNothing();
+      onNothing(true);
     }
   }
 
@@ -164,6 +216,7 @@ export function useVoice() {
     speaking,
     listening,
     problem,
+    blocked,
     prime,
     speak,
     quiet,
