@@ -67,11 +67,11 @@ export function Roadmap({
                   <p className="text-sm font-extrabold tracking-wide text-sky-800 uppercase">🧪 Try it</p>
                   <p className="text-lg font-semibold">{stage.tryIt}</p>
                 </div>
-                <div className="space-y-1 rounded-2xl bg-amber-50 p-3">
-                  <p className="text-sm font-extrabold tracking-wide text-amber-800 uppercase">
+                <div className="space-y-1 rounded-2xl bg-emerald-50 p-3">
+                  <p className="text-sm font-extrabold tracking-wide text-emerald-800 uppercase">
                     ⭐ {last ? "Next goal" : "Mission"}
                   </p>
-                  <p className="text-lg font-extrabold text-amber-900">{stage.mission}</p>
+                  <p className="text-lg font-extrabold text-emerald-900">{stage.mission}</p>
                 </div>
               </div>
             </Card>

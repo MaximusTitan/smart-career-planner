@@ -73,7 +73,7 @@ export function CareerShowcase({
         )}
 
         <Tags title="Skills you use" items={career.skills} className="bg-sky-100 text-sky-900" />
-        <Tags title="Things in your hands" items={career.tools} className="bg-amber-100 text-amber-900" />
+        <Tags title="Things in your hands" items={career.tools} className="bg-violet-100 text-violet-900" />
 
         {(career.great || career.tricky) && (
           <div className="grid gap-3 sm:grid-cols-2">
@@ -81,8 +81,8 @@ export function CareerShowcase({
               <p className="font-black text-emerald-800">💛 The best part</p>
               <p className="text-base font-semibold">{career.great}</p>
             </div>
-            <div className="rounded-2xl bg-orange-50 p-3">
-              <p className="font-black text-orange-800">🧗 The tricky part</p>
+            <div className="rounded-2xl bg-sky-50 p-3">
+              <p className="font-black text-sky-800">🧗 The tricky part</p>
               <p className="text-base font-semibold">{career.tricky}</p>
             </div>
           </div>

@@ -324,11 +324,11 @@ export function Guide({
                       {(t.bot?.steps?.length ?? 0) > 0 && (
                         <ol className="space-y-2">
                           {t.bot!.steps!.map((step, j) => (
-                            <li key={j} className="animate-rise flex gap-3 rounded-2xl bg-amber-50 p-3">
+                            <li key={j} className="animate-rise flex gap-3 rounded-2xl bg-violet-50 p-3">
                               <span className="grid size-8 shrink-0 place-items-center rounded-full bg-orange-500 font-black text-white">
                                 {j + 1}
                               </span>
-                              <span className="text-lg font-bold text-amber-950">{step}</span>
+                              <span className="text-lg font-bold text-violet-950">{step}</span>
                             </li>
                           ))}
                         </ol>

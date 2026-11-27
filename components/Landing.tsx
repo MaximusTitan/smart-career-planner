@@ -28,7 +28,7 @@ export function Landing() {
   return (
     <div className="space-y-16 pb-8">
       {/* Hero */}
-      <section className="relative overflow-hidden rounded-[2.5rem] bg-gradient-to-br from-violet-100 via-white to-brand-yellow/30 px-6 py-10 sm:px-12 sm:py-14">
+      <section className="relative overflow-hidden rounded-[2.5rem] bg-gradient-to-br from-violet-100 via-white to-violet-100/60 px-6 py-10 sm:px-12 sm:py-14">
         <span aria-hidden className="absolute -top-6 right-10 text-6xl opacity-80 animate-float">⭐</span>
         <span aria-hidden className="absolute bottom-8 left-6 text-5xl opacity-70 animate-float [animation-delay:-2s]">🚀</span>
         <span aria-hidden className="absolute bottom-6 right-1/3 text-4xl opacity-70 animate-float [animation-delay:-4s]">🎨</span>
