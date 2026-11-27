@@ -151,6 +151,8 @@ Goal: ${goal?.title ?? "not chosen yet"}${
     }`,
     messages,
     maxOutputTokens: 1600,
+    // Answers come straight away: these short, structured replies don't need a thinking step.
+    reasoning: "none",
     onError: ({ error }) => console.error("guide turn failed", error),
   });
 }

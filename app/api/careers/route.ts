@@ -46,6 +46,7 @@ async function generateCareers(profile: Profile): Promise<Career[]> {
   const { output: list } = await generateText({
     model: MODEL,
     output: Output.object({ schema: listSchema }),
+    reasoning: "none",
     system: `${KID_RULES}\n\n${JOB_LIBRARY_RULES}`,
     prompt: `Suggest 6 careers for this student, best match first.
 Rank by how many of their picks a career uses: the themes that show up most often across their answers decide the top spots.

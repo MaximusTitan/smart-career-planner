@@ -35,6 +35,7 @@ export async function writeCareerDetails(title: string, summary: string, labels:
     model: MODEL,
     output: Output.object({ schema: detailSchema(labels.length) }),
     system: KID_RULES,
+    reasoning: "none",
     prompt: `Write the details for the career "${title}" for this student. Use simple words that suit their grade.
 The ${labels.length} roadmap stages, in order, are: ${labels.join(", ")}. The first stage is what to do now, and each later stage builds toward the job. Give each stage a fun thing to try and a small mission that fit that stage's age. ${guidance}
 

@@ -54,6 +54,7 @@ ${profileSummary(profile)}
 Careers already suggested: ${careers.join(", ") || "none yet"}`,
     messages: messages.slice(-12),
     maxOutputTokens: 300,
+    reasoning: "none",
   });
 
   return result.toTextStreamResponse();

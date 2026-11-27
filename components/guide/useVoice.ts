@@ -24,9 +24,9 @@ function recognitionClass(): (new () => Recognition) | undefined {
 }
 
 // How long to wait for someone to start, and how long a quiet gap means they have finished.
-const START_WAIT = 9000;
-const PAUSE_WAIT = 2200;
-const LONGEST = 30000;
+const START_WAIT = 15000;
+const PAUSE_WAIT = 10000;
+const LONGEST = 90000;
 
 /** Indian English for students in India, whatever the browser's own setting, as it hears the accent better. */
 function language() {
@@ -63,6 +63,9 @@ export function useVoice(speakEndpoint = "/api/speak") {
   const talkingNow = useRef(false);
   const quietSince = useRef(0);
   const sounds = useRef(new Map<string, string>());
+  // Sentences waiting to be spoken, each with its audio already being made.
+  const line = useRef<{ words: string; audio: Promise<string> }[]>([]);
+  const playing = useRef(false);
   const canListen = recognitionClass() !== undefined;
   // Ollie's voice is on every time the screen opens; muting lasts until then.
   const [muted, setMuted] = useState(false);
@@ -84,6 +87,8 @@ export function useVoice(speakEndpoint = "/api/speak") {
   const quiet = useCallback(() => {
     talkingNow.current = false;
     saying.current += 1;
+    line.current = [];
+    playing.current = false;
     player.current?.pause();
     clearTimeout(startCheck.current);
     queue.current = [];
@@ -126,42 +131,78 @@ export function useVoice(speakEndpoint = "/api/speak") {
     quiet();
     setProblem(null);
     setBlocked(false);
-    const words = speakable(text).slice(0, 900);
-    if (!canSpeak || mutedRef.current || !words) return;
-    spoken.current = words;
-    talkingNow.current = true;
-    setSpeaking(true);
-    const turn = saying.current;
-    void playNatural(words, turn).catch((error: unknown) => {
-      if (turn !== saying.current) return;
-      // The browser held the sound back until the page is touched.
-      if (error instanceof DOMException && error.name === "NotAllowedError") {
-        setSpeaking(false);
-        setBlocked(true);
-        setProblem("Tap me to hear my voice.");
-      } else speakOnDevice(words);
-    });
+    spoken.current = "";
+    more(text);
   }
 
-  async function playNatural(words: string, turn: number) {
-    let url = sounds.current.get(words);
-    if (!url) {
-      const res = await fetch(speakEndpoint, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", ...(await authHeaders()) },
-        body: JSON.stringify({ text: words }),
-        signal: AbortSignal.timeout(12_000),
-      });
-      if (!res.ok) throw new Error(`speech request failed: ${res.status}`);
-      url = URL.createObjectURL(await res.blob());
-      // Repeats, such as the greeting, are not paid for twice.
-      sounds.current.set(words, url);
+  /** Adds to what Ollie is saying. Its audio is made while the earlier words are still playing. */
+  function more(text: string) {
+    const words = speakable(text).slice(0, 900);
+    if (!canSpeak || mutedRef.current || !words) return;
+    spoken.current = `${spoken.current} ${words}`.trim();
+    // Counts as speaking straight away, so the mic knows his voice is coming.
+    talkingNow.current = true;
+    setSpeaking(true);
+    const audioUrl = fetchAudio(words);
+    // Failures are dealt with when its turn to play comes.
+    audioUrl.catch(() => {});
+    line.current.push({ words, audio: audioUrl });
+    if (!playing.current) void playLine(saying.current);
+  }
+
+  async function fetchAudio(words: string) {
+    const made = sounds.current.get(words);
+    if (made) return made;
+    const res = await fetch(speakEndpoint, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...(await authHeaders()) },
+      body: JSON.stringify({ text: words }),
+      signal: AbortSignal.timeout(12_000),
+    });
+    if (!res.ok) throw new Error(`speech request failed: ${res.status}`);
+    const url = URL.createObjectURL(await res.blob());
+    // Repeats, such as the greeting, are not paid for twice.
+    sounds.current.set(words, url);
+    return url;
+  }
+
+  /** Plays the waiting sentences one after another. "turn" stops it if he is quietened. */
+  async function playLine(turn: number) {
+    playing.current = true;
+    while (turn === saying.current && line.current.length > 0) {
+      const next = line.current[0];
+      try {
+        const url = await next.audio;
+        if (turn !== saying.current) return;
+        await playToEnd(url);
+        if (turn !== saying.current) return;
+        line.current.shift();
+      } catch (error) {
+        if (turn !== saying.current) return;
+        const rest = line.current.map((item) => item.words).join(" ");
+        line.current = [];
+        playing.current = false;
+        // The browser held the sound back until the page is touched.
+        if (error instanceof DOMException && error.name === "NotAllowedError") {
+          setSpeaking(false);
+          setBlocked(true);
+          setProblem("Tap me to hear my voice.");
+        } else speakOnDevice(rest);
+        return;
+      }
     }
-    if (turn !== saying.current) return;
-    const a = audio();
-    a.onended = () => setSpeaking(false);
-    a.src = url;
-    await a.play();
+    playing.current = false;
+    setSpeaking(false);
+  }
+
+  function playToEnd(url: string) {
+    return new Promise<void>((resolve, reject) => {
+      const a = audio();
+      a.onended = () => resolve();
+      a.onerror = () => reject(new Error("audio could not play"));
+      a.src = url;
+      a.play().catch(reject);
+    });
   }
 
   function speakOnDevice(words: string) {
@@ -220,15 +261,23 @@ export function useVoice(speakEndpoint = "/api/speak") {
     const r = new Recognizer();
     let heard = "";
     let broken = false;
+    // Kept from earlier stretches, when the browser stops listening before the student has finished.
+    let carried = "";
+    let lastWordAt = 0;
+    let timeUp = false;
     // Words at the start that were Ollie's voice, not the student's.
     let skip = 0;
     let cutIn = false;
     let waiting = false;
     let pause: ReturnType<typeof setTimeout>;
     let longest: ReturnType<typeof setTimeout>;
+    const finish = () => {
+      timeUp = true;
+      r.stop();
+    };
     const stopAfter = (ms: number) => {
       clearTimeout(pause);
-      pause = setTimeout(() => r.stop(), ms);
+      pause = setTimeout(finish, ms);
     };
     // A short tail after he stops, since the last of his words arrive a moment late.
     const ollieAudible = () => talkingNow.current || Date.now() - quietSince.current < 900;
@@ -237,7 +286,7 @@ export function useVoice(speakEndpoint = "/api/speak") {
       if (waiting) return;
       waiting = true;
       stopAfter(START_WAIT);
-      longest = setTimeout(() => r.stop(), LONGEST);
+      longest = setTimeout(finish, LONGEST);
     };
     const watch = setInterval(() => {
       if (!talkingNow.current) startWaiting();
@@ -264,7 +313,9 @@ export function useVoice(speakEndpoint = "/api/speak") {
         startWaiting();
       }
       const mine = words.slice(skip);
-      heard = cutIn && onlyStopping(mine) ? "" : mine.join(" ");
+      const stoppingOnly = cutIn && !carried && onlyStopping(mine);
+      heard = stoppingOnly ? "" : [carried, ...mine].filter(Boolean).join(" ");
+      lastWordAt = Date.now();
       startWaiting();
       stopAfter(PAUSE_WAIT);
     };
@@ -280,6 +331,16 @@ export function useVoice(speakEndpoint = "/api/speak") {
       );
     };
     r.onend = () => {
+      // Some browsers end after a few quiet seconds. Until the full pause has passed, carry on listening.
+      const stillPausing = heard && !timeUp && !broken && Date.now() - lastWordAt < PAUSE_WAIT;
+      if (stillPausing && recognition.current === r) {
+        carried = heard;
+        skip = 0;
+        try {
+          r.start();
+          return;
+        } catch {}
+      }
       clearInterval(watch);
       clearTimeout(pause);
       clearTimeout(longest);
@@ -314,6 +375,7 @@ export function useVoice(speakEndpoint = "/api/speak") {
     blocked,
     prime,
     speak,
+    more,
     quiet,
     toggleMute,
     listen,

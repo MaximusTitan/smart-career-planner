@@ -271,6 +271,7 @@ export function Guide({
       const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
       let text = "";
       let bot: Partial<GuideTurn> = {};
+      let spokeEarly = false;
       for (;;) {
         const { value, done } = await reader.read();
         if (done) break;
@@ -279,6 +280,11 @@ export function Guide({
         if (partial && typeof partial === "object") {
           bot = partial as Partial<GuideTurn>;
           answer(bot);
+          // Ollie starts on his first sentences as soon as they are complete, not after the whole reply.
+          if (!spokeEarly && bot.say && Object.keys(bot).length > 1 && !writingRef.current) {
+            spokeEarly = true;
+            voice.speak(bot.say);
+          }
         }
       }
       if (!bot.question) throw new Error("guide reply was incomplete");
@@ -292,7 +298,9 @@ export function Guide({
       const choices = !writing && bot.options?.length ? `${bot.options.map((o) => o.title).join(", ")}.` : "";
       const gradeQuestion = !writing && needsMap && grade === null ? "First, which grade are you in?" : "";
       if (!writingRef.current) {
-        voice.speak([bot.say, ...(bot.steps ?? []), choices, gradeQuestion || bot.question].filter(Boolean).join(" "));
+        const rest = [...(bot.steps ?? []), choices, gradeQuestion || bot.question].filter(Boolean).join(" ");
+        if (spokeEarly) voice.more(rest);
+        else voice.speak([bot.say, rest].filter(Boolean).join(" "));
       }
       // The reply can ask the app to draw a roadmap, save a goal, or both.
       if (needsMap) {

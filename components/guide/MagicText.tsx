@@ -9,7 +9,7 @@ export function MagicText({ text, className = "" }: { text: string; className?: 
 
   useEffect(() => {
     if (count >= text.length) return;
-    const timer = setTimeout(() => setCount((c) => c + 2), 35);
+    const timer = setTimeout(() => setCount((c) => c + 3), 18);
     return () => clearTimeout(timer);
   }, [count, text]);
 
