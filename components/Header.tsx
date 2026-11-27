@@ -5,6 +5,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useAuth } from "@/lib/auth";
+import { useStore } from "@/lib/store";
 
 const STEPS = [
   { href: "/about", label: "About me" },
@@ -69,13 +70,25 @@ function StepNav() {
 function AccountMenu() {
   const router = useRouter();
   const { status, available, user, signOut } = useAuth();
+  const { version, chooseVersion } = useStore();
 
   if (!available || status === "loading") return null;
 
   if (user) {
     return (
       <div className="flex items-center gap-2 text-base">
-        <span className="font-extrabold text-violet-900">Hi {user.name || "there"}! 👋</span>
+        <span className="hidden font-extrabold text-violet-900 sm:inline">Hi {user.name || "there"}! 👋</span>
+        {version && (
+          <button
+            onClick={() => {
+              chooseVersion(undefined);
+              router.push("/");
+            }}
+            className={linkStyle}
+          >
+            ⇄ Switch version
+          </button>
+        )}
         <button
           onClick={async () => {
             await signOut();

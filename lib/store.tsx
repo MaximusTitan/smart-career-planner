@@ -2,7 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
-import type { Career, ChatTurn, Profile, SavedState } from "./types";
+import type { Career, ChatTurn, Profile, SavedState, Version } from "./types";
 import { useAuth } from "./auth";
 import { getBrowserSupabase } from "./supabase-browser";
 import { authHeaders } from "./auth-headers";
@@ -21,6 +21,8 @@ type Store = SavedState & {
   toggleMission: (mission: string) => void;
   saveGuide: (turns: ChatTurn[]) => void;
   adoptGoal: (goal: Career) => void;
+  /** Passing undefined makes the app ask again. */
+  chooseVersion: (version: Version | undefined) => void;
 };
 
 function freshState(): SavedState {
@@ -59,6 +61,7 @@ const PRE_READY: Store = {
   toggleMission: noop,
   saveGuide: noop,
   adoptGoal: noop,
+  chooseVersion: noop,
 };
 
 const Ctx = createContext<Store>(PRE_READY);
@@ -176,6 +179,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       toggleSaved: (id) => patch({ savedIds: toggle(state.savedIds, id) }),
       toggleMission: (m) => patch({ doneMissions: toggle(state.doneMissions, m) }),
       saveGuide: (turns) => patch({ guide: trimGuide(turns) }),
+      chooseVersion: (version) => patch({ version }),
       // Functional update: this runs after a slow request, so it must build on the latest state.
       adoptGoal: (goal) =>
         setState((s) =>

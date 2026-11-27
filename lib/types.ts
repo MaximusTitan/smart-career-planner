@@ -53,6 +53,9 @@ export type ChatTurn = {
 
 export type ChatMessage = { role: "user" | "assistant"; content: string };
 
+/** The two ways to use the app: the conversation engine, or the original quiz and steps. */
+export type Version = "new" | "classic";
+
 /** Everything one person's account remembers. Saved to Supabase. */
 export type SavedState = {
   profile: Profile;
@@ -63,6 +66,8 @@ export type SavedState = {
   doneMissions: string[];
   /** Fingerprint of the answers the careers were picked for, so stale jobs can be flagged. */
   careersFor?: string;
+  /** Which version the student picked. Not set until they have chosen. */
+  version?: Version;
   /** The home screen conversation, kept so the student can come back to it. */
   guide?: ChatTurn[];
   /** The career the student chose to work toward. */
