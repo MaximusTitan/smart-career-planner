@@ -89,39 +89,97 @@ input:-webkit-autofill:focus {
   -webkit-text-fill-color: #1e1b3a;
 }
 
-/* Standing Ollie on the home screen. */
-.ollie-breathe,
-.ollie-blink,
-.ollie-talk,
-.ollie-wave,
-.ollie-tilt,
+/* Ollie the owl on the home screen. */
+.owl-body,
+.owl-head,
+.owl-face,
+.owl-gaze,
+.owl-pupil,
+.owl-lid-rest,
+.owl-blink,
+.owl-jaw,
 .ollie-dot {
   transform-box: fill-box;
   transform-origin: center;
 }
 
-.ollie-breathe {
+.owl-body {
   transform-origin: bottom;
-  animation: ollie-breathe 3.6s ease-in-out infinite;
+  animation: owl-breathe 4.2s ease-in-out infinite;
+  transition: scale 0.5s ease;
 }
 
-.ollie-blink {
-  animation: ollie-blink 4.5s infinite;
+.owl-ruffled {
+  scale: 1.07 1.02;
 }
 
-.ollie-talk {
-  transform-origin: top;
-  animation: ollie-talk 0.32s ease-in-out infinite alternate;
+/* Owls move their heads quickly and then hold them still. */
+.owl-head {
+  transform-origin: 50% 85%;
+  transition: transform 0.28s cubic-bezier(0.3, 1.25, 0.5, 1);
 }
 
-.ollie-wave {
-  transform-origin: top left;
-  animation: ollie-wave 3s ease-in-out infinite;
+.owl-face {
+  transition: transform 0.3s cubic-bezier(0.3, 1.2, 0.5, 1);
 }
 
-.ollie-tilt {
-  transform-origin: bottom;
-  transform: rotate(-8deg);
+.owl-gaze,
+.owl-lid-rest {
+  transition: transform 0.4s ease-out;
+}
+
+.owl-pupil {
+  transition: r 0.4s ease;
+}
+
+/* A slow, soft blink, and now and then a double one. */
+.owl-blink {
+  animation: owl-blink 6.5s ease-in-out infinite;
+}
+
+.owl-jaw {
+  animation: owl-jaw 0.28s ease-in-out infinite alternate;
+}
+
+.owl-flap {
+  transform-origin: 82px 160px;
+  animation: owl-flap 0.46s ease-in-out infinite alternate;
+}
+
+@keyframes owl-breathe {
+  50% {
+    transform: scale(1.012, 1.022);
+  }
+}
+
+@keyframes owl-blink {
+  0%,
+  40%,
+  48%,
+  88%,
+  93%,
+  100% {
+    transform: translateY(0);
+  }
+  44%,
+  90.5% {
+    transform: translateY(54px);
+  }
+}
+
+@keyframes owl-jaw {
+  to {
+    transform: translateY(6px);
+  }
+}
+
+@keyframes owl-flap {
+  from {
+    transform: rotate(26deg);
+  }
+  to {
+    transform: rotate(-30deg) scaleX(0.92);
+  }
 }
 
 .ollie-dot {
@@ -131,44 +189,6 @@ input:-webkit-autofill:focus {
 .ollie-ring {
   border: 4px solid var(--color-violet-400);
   animation: ollie-ring 1.4s ease-out infinite;
-}
-
-@keyframes ollie-breathe {
-  50% {
-    transform: scale(1.015, 1.03);
-  }
-}
-
-@keyframes ollie-blink {
-  0%,
-  94%,
-  100% {
-    transform: scaleY(1);
-  }
-  97% {
-    transform: scaleY(0.08);
-  }
-}
-
-@keyframes ollie-talk {
-  to {
-    transform: translateY(7px) scaleY(1.35);
-  }
-}
-
-@keyframes ollie-wave {
-  0%,
-  70%,
-  100% {
-    transform: rotate(0deg);
-  }
-  78%,
-  90% {
-    transform: rotate(-28deg);
-  }
-  84% {
-    transform: rotate(-14deg);
-  }
 }
 
 @keyframes ollie-dot {
@@ -188,5 +208,34 @@ input:-webkit-autofill:focus {
   to {
     opacity: 0;
     transform: scale(1.35);
+  }
+}
+
+.ollie-bar {
+  height: 0.75rem;
+  animation: ollie-bar 0.45s ease-in-out infinite alternate;
+}
+
+@keyframes ollie-bar {
+  to {
+    height: 3rem;
+  }
+}
+
+/* A swoop: down low, up to the new spot, and settle. */
+.ollie-fly {
+  animation: ollie-fly 1.5s ease-in-out;
+}
+
+.magic-ink {
+  text-shadow: 0 0 18px var(--color-violet-300);
+}
+
+@keyframes ollie-fly {
+  35% {
+    transform: translateY(9vh) rotate(-9deg) scale(1.05);
+  }
+  75% {
+    transform: translateY(-5vh) rotate(6deg);
   }
 }

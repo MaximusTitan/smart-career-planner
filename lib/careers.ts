@@ -2,14 +2,18 @@ import { generateText, Output } from "ai";
 import { z } from "zod";
 import { KID_RULES, MODEL } from "./ai";
 
+// The model sometimes gives an extra item (say, four skills), so lists are trimmed afterwards
+// instead of the whole answer being rejected.
+const list = (what: string) => z.array(z.string()).min(1).describe(what);
+
 const detailSchema = (stages: number) =>
   z.object({
-    day: z.array(z.string()).length(3).describe("3 short things you do in a day"),
-    skills: z.array(z.string()).length(3).describe("3 one-or-two-word skills"),
-    pay: z.number().int().min(1).max(4).describe("1-4 how well it usually pays; shown as icons"),
-    demand: z.number().int().min(1).max(4).describe("1-4 how much the job is needed; shown as icons"),
-    studyNow: z.array(z.string()).length(3).describe("school subjects to enjoy now"),
-    studyLater: z.array(z.string()).length(3).describe("what to study when older"),
+    day: list("exactly 3 short things you do in a day"),
+    skills: list("exactly 3 one-or-two-word skills"),
+    pay: z.number().describe("a whole number 1-4 for how well it usually pays; shown as icons"),
+    demand: z.number().describe("a whole number 1-4 for how much the job is needed; shown as icons"),
+    studyNow: list("exactly 3 school subjects to enjoy now"),
+    studyLater: list("exactly 3 things to study when older"),
     roadmap: z
       .array(
         z.object({
@@ -19,8 +23,11 @@ const detailSchema = (stages: number) =>
           mission: z.string().describe("a small mission, max 6 words"),
         }),
       )
-      .length(stages),
+      .min(stages)
+      .describe(`exactly ${stages} stages`),
   });
+
+const icons = (n: number) => Math.min(4, Math.max(1, Math.round(n) || 1));
 
 /** Writes the day, skills, study ideas and the four-stage roadmap for a career. */
 export async function writeCareerDetails(title: string, summary: string, labels: string[], guidance = "") {
@@ -34,5 +41,14 @@ The ${labels.length} roadmap stages, in order, are: ${labels.join(", ")}. The fi
 ${summary}`,
   });
   // Keep the stage names exactly as the map expects them, whatever the model wrote.
-  return { ...output, roadmap: output.roadmap.map((s, i) => ({ ...s, grade: labels[i] ?? s.grade })) };
+  const three = (items: string[]) => items.slice(0, 3);
+  return {
+    day: three(output.day),
+    skills: three(output.skills),
+    studyNow: three(output.studyNow),
+    studyLater: three(output.studyLater),
+    pay: icons(output.pay),
+    demand: icons(output.demand),
+    roadmap: output.roadmap.slice(0, labels.length).map((s, i) => ({ ...s, grade: labels[i] })),
+  };
 }

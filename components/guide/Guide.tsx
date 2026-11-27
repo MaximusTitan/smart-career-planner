@@ -13,12 +13,27 @@ import type { Career, ChatTurn as Turn } from "@/lib/types";
 import { CareerShowcase } from "./CareerShowcase";
 import { GoalBar } from "./GoalBar";
 import { OlliePanel, type Mood } from "./OlliePanel";
+import { OllieStage } from "./OllieStage";
 import { useVoice } from "./useVoice";
 
 // What a student might say to pick, as a whole sentence, so "I want to write books" is still an answer.
 const LEAD = "(?:i (?:want|would like|like) to |i'?ll |i will |let me |let'?s |i )?";
 const SAYS_WRITE = new RegExp(`^${LEAD}(?:write|writing|type|typing)(?: please| it| now)?$`);
 const SAYS_TALK = new RegExp(`^${LEAD}(?:talk|talking|speak|speaking)(?: please| to you| now)?$`);
+
+const NUMBERS = "one two three four five six seven eight nine ten eleven twelve".split(" ");
+const NTH = "first second third fourth fifth sixth seventh eighth ninth tenth eleventh twelfth".split(" ");
+
+/** The grade in something said aloud, such as "I'm in grade seven" or "7th". */
+function heardGrade(words: string) {
+  for (const word of words.split(/[^a-z0-9]+/)) {
+    const digits = /^(1[0-2]|[1-9])(st|nd|rd|th)?$/.exec(word);
+    if (digits) return Number(digits[1]);
+    const index = Math.max(NUMBERS.indexOf(word), NTH.indexOf(word));
+    if (index >= 0) return index + 1;
+  }
+  return null;
+}
 
 /** What the bot needs to know about the goal to guide the next mission. */
 function goalContext(goal: Career | undefined, done: string[]) {
@@ -51,9 +66,11 @@ function forServer(turns: Turn[]) {
 export function Guide({
   endpoint = "/api/guide",
   goalEndpoint = "/api/goal",
+  speakEndpoint,
 }: {
   endpoint?: string;
   goalEndpoint?: string;
+  speakEndpoint?: string;
 }) {
   const { profile, guide, goal, doneMissions, saveGuide, adoptGoal, toggleMission, updateProfile, select } = useStore();
   // Mounts only once saved progress has loaded, so the earlier conversation is picked up here.
@@ -70,13 +87,15 @@ export function Guide({
   const list = useRef<HTMLDivElement>(null);
   const latest = useRef<HTMLDivElement>(null);
   const locked = busy || building !== null;
-  const voice = useVoice();
+  const voice = useVoice(speakEndpoint);
   // A spoken conversation: after each answer Ollie listens again, until stopped or nothing is heard.
   const [talking, setTalking] = useState(false);
   // Until the student picks talking or writing, Ollie asks which they'd like.
   const [choosing, setChoosing] = useState(true);
-  // The text box stays out of sight until the student chooses to write.
+  // Ollie alone fills the screen until the student chooses to type.
   const [writing, setWriting] = useState(false);
+  // Set once the student tells Ollie something, so he moves aside to show his answer.
+  const [told, setTold] = useState(false);
   // Silent turns in a row. Ollie waits through a few before he stops listening.
   const misses = useRef(0);
 
@@ -111,18 +130,29 @@ export function Guide({
 
   const firstName = profile.name ? ` ${profile.name}` : "";
   const greeting = turns.length
-    ? `Welcome back${firstName}! Do you want to talk or write?`
-    : `Hi${firstName}! What do you want to become? Do you want to talk or write?`;
+    ? `Hoo-hoo! Welcome back${firstName}. Do you want to talk or type?`
+    : `Hoo-hoo! Hello${firstName}, I'm Ollie. What do you want to become? Do you want to talk or type?`;
 
-  // Ollie asks as soon as the screen opens, then listens for the answer, without waiting to be touched.
+  /** Says the opening question and listens for the answer. */
+  function startAsking() {
+    voice.stopListening();
+    voice.speak(greeting);
+    misses.current = 0;
+    setChoosing(true);
+    if (voice.canListen) setTalking(true);
+  }
+
+  // Ollie asks as soon as the screen opens, without waiting to be touched.
   const greetRef = useRef(() => {});
   useEffect(() => {
-    greetRef.current = () => {
-      voice.speak(greeting);
-      if (voice.canListen && !voice.muted) setTalking(true);
-    };
+    greetRef.current = startAsking;
   });
-  // Starting to type chooses writing, with no tap needed.
+  useEffect(() => {
+    const timer = setTimeout(() => greetRef.current(), 600);
+    return () => clearTimeout(timer);
+  }, []);
+
+  // Starting to type chooses typing, with no tap needed.
   const typeRef = useRef((key: string) => void key);
   useEffect(() => {
     typeRef.current = (key) => {
@@ -130,9 +160,8 @@ export function Guide({
       setInput(key);
     };
   });
-  const showBox = writing || !voice.canListen;
   useEffect(() => {
-    if (showBox) return;
+    if (writing) return;
     const onKey = (e: KeyboardEvent) => {
       const onControl = (e.target as HTMLElement).closest("button, a, input, textarea, select");
       if (e.key.length !== 1 || e.key === " " || e.metaKey || e.ctrlKey || e.altKey || onControl) return;
@@ -141,23 +170,14 @@ export function Guide({
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [showBox]);
+  }, [writing]);
 
-  // If the browser held the sound back, say it again at the first touch or key press.
-  const sayAgain = useRef(() => {});
-  useEffect(() => {
-    sayAgain.current = () => voice.speak(greeting);
-  });
-  useEffect(() => {
-    if (!voice.blocked || !choosing) return;
-    const again = () => sayAgain.current();
-    window.addEventListener("pointerdown", again, { once: true });
-    return () => window.removeEventListener("pointerdown", again);
-  }, [voice.blocked, choosing]);
-  useEffect(() => {
-    const timer = setTimeout(() => greetRef.current(), 600);
-    return () => clearTimeout(timer);
-  }, []);
+  function giveGrade(grade: number) {
+    if (!needGrade) return;
+    updateProfile({ grade });
+    setNeedGrade(null);
+    needGrade(grade);
+  }
 
   /** Acts on something said aloud: picking talk or write, or an answer for the chat. */
   function hear(text: string) {
@@ -168,7 +188,11 @@ export function Guide({
       .replace(/[.!?,]+$/, "");
     if (SAYS_WRITE.test(words)) {
       startWriting();
-      voice.speak("Okay! Write it in the box.");
+      voice.speak("Okay! Type it here.");
+    } else if (needGrade) {
+      const grade = heardGrade(words);
+      if (grade) giveGrade(grade);
+      else voice.speak("Tell me your grade, from one to twelve.");
     } else if (choosing && SAYS_TALK.test(words)) {
       setChoosing(false);
       voice.speak(turns.length ? "Great, let's talk!" : "Great, let's talk! What do you want to become?");
@@ -178,7 +202,7 @@ export function Guide({
   }
 
   // Opens the mic whenever it is the student's turn in a spoken conversation.
-  const myTurn = talking && !voice.speaking && !voice.listening && !locked && !needGrade && !failed;
+  const myTurn = talking && !voice.speaking && !voice.listening && !locked && !failed;
   const listenRef = useRef(() => {});
   useEffect(() => {
     listenRef.current = () =>
@@ -187,8 +211,6 @@ export function Guide({
         (broken) => {
           misses.current += 1;
           if (broken || misses.current >= 3) setTalking(false);
-          // Without a working microphone, writing is the way forward.
-          if (broken) setWriting(true);
         },
       );
   });
@@ -235,17 +257,23 @@ export function Guide({
       // Only finished turns are saved, so coming back never restores half an answer.
       const finished = withReply(bot);
       saveGuide(finished);
-      voice.speak([bot.say, ...(bot.steps ?? []), bot.question].filter(Boolean).join(" "));
-      // The reply can ask the app to draw a roadmap, save a goal, or both.
       const current = (now.goal ?? goal)?.title;
-      if (bot.roadmap || (bot.setGoal && bot.setGoal !== current)) {
+      const needsMap = Boolean(bot.roadmap || (bot.setGoal && bot.setGoal !== current));
+      const grade = now.grade ?? profile.grade;
+      // On the talking screen the job choices and the grade question have to be heard, not read.
+      const choices = !writing && bot.options?.length ? `${bot.options.map((o) => o.title).join(", ")}.` : "";
+      const gradeQuestion = !writing && needsMap && grade === null ? "First, which grade are you in?" : "";
+      voice.speak([bot.say, ...(bot.steps ?? []), choices, gradeQuestion || bot.question].filter(Boolean).join(" "));
+      // The reply can ask the app to draw a roadmap, save a goal, or both.
+      if (needsMap) {
         const index = finished.length - 1;
-        withGrade(now.grade ?? profile.grade, (grade) => void carryOut(finished, index, grade));
+        withGrade(grade, (g) => void carryOut(finished, index, g));
       }
     } catch (error) {
       console.error(error);
       setTurns(history);
       setFailed(true);
+      if (!writing) voice.speak("Oh no, I got tangled up. Tap me to try again.");
     } finally {
       setBusy(false);
     }
@@ -264,6 +292,7 @@ export function Guide({
     setPicked(null);
     setNeedGrade(null);
     setConfirmRestart(false);
+    setTold(true);
     // A turn that never got an answer is replaced, so the history stays tidy.
     void ask([...turns.filter((t) => t.bot), { user, spoken: now.spoken }], now);
   }
@@ -295,6 +324,7 @@ export function Guide({
     } catch (error) {
       console.error(error);
       setGoalFailed(true);
+      if (!writing) voice.speak("I couldn't draw that map. Tap the button to try again.");
       return null;
     } finally {
       setBuilding(null);
@@ -326,6 +356,7 @@ export function Guide({
     const next = drawn ?? (await draw({ ...career, title }, grade));
     if (!next) return;
     adoptGoal(next);
+    setTold(true);
     setTalking(false);
     voice.stopListening();
     setPicked(next.title);
@@ -356,48 +387,41 @@ export function Guide({
     voice.stopListening();
     voice.quiet();
     setTurns([]);
+    setTold(false);
     setPicked(null);
     setFailed(false);
     setInput("");
   }
 
-  // Only the student's choice brings up the text box.
-  const form = (big: boolean) =>
-    !showBox ? (
-      !choosing && (
-        <Button variant="ghost" className="self-center !py-1 text-base" onClick={startWriting}>
-          ⌨️ Write instead
-        </Button>
-      )
-    ) : (
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          send(input);
+  const form = (big: boolean) => (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        send(input);
+      }}
+      className={`flex w-full items-center gap-2 rounded-full border-2 border-violet-300 bg-white shadow-lg focus-within:border-violet-600 ${
+        big ? "p-2" : "p-1.5"
+      }`}
+    >
+      <input
+        value={input}
+        onChange={(e) => {
+          // Writing was chosen simply by starting to type.
+          if (talking) stopTalking();
+          setChoosing(false);
+          setInput(e.target.value);
         }}
-        className={`flex w-full items-center gap-2 rounded-full border-2 border-violet-300 bg-white shadow-lg focus-within:border-violet-600 ${
-          big ? "p-2" : "p-1.5"
-        }`}
-      >
-        <input
-          value={input}
-          onChange={(e) => {
-            // Writing was chosen simply by starting to type.
-            if (talking) stopTalking();
-            setChoosing(false);
-            setInput(e.target.value);
-          }}
-          maxLength={300}
-          autoFocus
-          aria-label={big ? "What do you want to become?" : "Your answer"}
-          placeholder={big ? "" : "Or type your own answer…"}
-          className={`min-w-0 flex-1 bg-transparent px-4 font-semibold focus:outline-none ${big ? "py-3 text-2xl" : "py-2 text-lg"}`}
-        />
-        <Button type="submit" disabled={locked || !input.trim()} aria-label="Send" className="!px-5 !py-2">
-          →
-        </Button>
-      </form>
-    );
+        maxLength={300}
+        autoFocus
+        aria-label={big ? "What do you want to become?" : "Your answer"}
+        placeholder={big ? "" : "Or type your own answer…"}
+        className={`min-w-0 flex-1 bg-transparent px-4 font-semibold focus:outline-none ${big ? "py-3 text-2xl" : "py-2 text-lg"}`}
+      />
+      <Button type="submit" disabled={locked || !input.trim()} aria-label="Send" className="!px-5 !py-2">
+        →
+      </Button>
+    </form>
+  );
 
   const goalBar = goal && (
     <GoalBar
@@ -426,11 +450,7 @@ export function Guide({
         voice.speaking
           ? voice.quiet()
           : voice.speak(
-              choosing
-                ? greeting
-                : lastReply
-                  ? `${lastReply.say ?? ""} ${lastReply.question ?? ""}`
-                  : "What do you want to become?",
+              lastReply ? `${lastReply.say ?? ""} ${lastReply.question ?? ""}` : "What do you want to become?",
             )
       }
       onMute={() => {
@@ -439,21 +459,57 @@ export function Guide({
       }}
     />
   );
-  const talkOrWrite = choosing && !locked && (
-    <div className="space-y-3 rounded-3xl border-2 border-violet-300 bg-white p-4 text-center">
-      <p className="text-xl font-black text-violet-950">Do you want to talk or write?</p>
-      <div className="flex flex-wrap justify-center gap-3">
-        {voice.canListen && (
-          <Button className="!py-2" onClick={startTalking}>
-            🎤 Talk
-          </Button>
-        )}
-        <Button variant="secondary" className="!py-2" onClick={startWriting}>
-          ⌨️ Write
-        </Button>
-      </div>
-    </div>
-  );
+  if (!writing) {
+    const last = turns.length - 1;
+    const reply = turns[last]?.bot;
+    const stuck = failed || (!busy && turns.length > 0 && !reply);
+    // Words appear only when the student has to do something.
+    const idle = !talking && !voice.speaking && !locked;
+    const hint = voice.blocked
+      ? "👆 Tap to hear me"
+      : !voice.canListen
+        ? "⌨️ Start typing to talk to me"
+        : (voice.problem ?? (stuck ? "👆 Tap me to try again" : idle ? "👆 Tap me to talk" : null));
+
+    return (
+      <OllieStage
+        mood={mood}
+        showing={told}
+        turn={turns[last]}
+        turnNumber={last}
+        greeting={greeting}
+        hint={hint}
+        building={building}
+        locked={locked}
+        goal={goal}
+        done={doneMissions}
+        askGrade={needGrade ? giveGrade : null}
+        onType={startWriting}
+        onSay={(text) => {
+          if (locked) return;
+          send(text);
+          // The answer is spoken, and the conversation carries on by voice.
+          if (voice.canListen) setTalking(true);
+        }}
+        onRetry={() => withGrade(profile.grade, (grade) => void carryOut(turns, last, grade))}
+        onGoal={(career) => {
+          setTold(true);
+          chooseGoal(career);
+        }}
+        onTap={() => {
+          if (voice.blocked) startAsking();
+          else if (stuck) {
+            if (voice.canListen) setTalking(true);
+            void ask(turns);
+          } else if (!voice.canListen) startWriting();
+          else if (voice.speaking) voice.quiet();
+          else if (talking) stopTalking();
+          else startTalking();
+        }}
+      />
+    );
+  }
+
   // The home screen uses more of a wide window than the other pages.
   const wide = "relative left-1/2 w-[min(80rem,calc(100vw-2rem))] -translate-x-1/2";
 
@@ -464,7 +520,6 @@ export function Guide({
         <div className="mx-auto flex w-full max-w-2xl flex-1 flex-col items-center justify-center gap-8 text-center">
           {goalBar}
           <h1 className="text-4xl font-black text-violet-950 sm:text-5xl">What do you want to become?</h1>
-          {talkOrWrite}
           {form(true)}
           <button
             onClick={() => send("I don't know yet")}
@@ -675,7 +730,6 @@ export function Guide({
             </p>
           )}
 
-          {talkOrWrite}
           {form(false)}
         </section>
 

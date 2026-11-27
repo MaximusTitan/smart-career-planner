@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { authHeaders } from "@/lib/auth-headers";
 
 // The parts of the browser's speech recognition used here (TypeScript doesn't ship these types).
 type Recognition = {
@@ -21,16 +22,6 @@ function recognitionClass(): (new () => Recognition) | undefined {
   return w.SpeechRecognition ?? w.webkitSpeechRecognition;
 }
 
-const MUTE_KEY = "ollie-muted";
-
-function savedMuted() {
-  try {
-    return localStorage.getItem(MUTE_KEY) === "1";
-  } catch {
-    return false;
-  }
-}
-
 // How long to wait for someone to start, and how long a quiet gap means they have finished.
 const START_WAIT = 9000;
 const PAUSE_WAIT = 2200;
@@ -47,6 +38,13 @@ function language() {
 const joinHeard = (pieces: string[]) =>
   pieces.reduce((all, piece) => (all && piece.trim().startsWith(all.trim()) ? piece : all + piece), "");
 
+/** The most human-sounding voice the device has for the language, if it names one. */
+function naturalVoice(lang: string) {
+  const voices = window.speechSynthesis.getVoices?.() ?? [];
+  const local = voices.filter((v) => v.lang.replace("_", "-") === lang);
+  return local.find((v) => /natural|neural|premium|enhanced|google/i.test(v.name)) ?? local.find((v) => v.default);
+}
+
 /** Emojis are for the eyes: the voice would read their names out. */
 const speakable = (text: string) => text.replace(/[\p{Extended_Pictographic}‍️]/gu, "").trim();
 
@@ -54,10 +52,15 @@ const speakable = (text: string) => text.replace(/[\p{Extended_Pictographic}‍�
  * Lets Ollie talk and listen using the browser's own voice features.
  * Only used in components that render in the browser.
  */
-export function useVoice() {
-  const canSpeak = typeof window !== "undefined" && "speechSynthesis" in window;
+export function useVoice(speakEndpoint = "/api/speak") {
+  const canSpeak = typeof window !== "undefined";
+  const player = useRef<HTMLAudioElement>(null);
+  // Counts requests to speak, so audio that arrives late for old words is never played.
+  const saying = useRef(0);
+  const sounds = useRef(new Map<string, string>());
   const canListen = recognitionClass() !== undefined;
-  const [muted, setMuted] = useState(savedMuted);
+  // Ollie's voice is on every time the screen opens; muting lasts until then.
+  const [muted, setMuted] = useState(false);
   const [speaking, setSpeaking] = useState(false);
   const [listening, setListening] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -70,6 +73,8 @@ export function useVoice() {
   const queue = useRef<SpeechSynthesisUtterance[]>([]);
 
   const quiet = useCallback(() => {
+    saying.current += 1;
+    player.current?.pause();
     clearTimeout(startCheck.current);
     queue.current = [];
     if (typeof window !== "undefined") window.speechSynthesis?.cancel();
@@ -86,6 +91,8 @@ export function useVoice() {
 
   useEffect(
     () => () => {
+      saying.current += 1;
+      player.current?.pause();
       window.speechSynthesis?.cancel();
       recognition.current?.abort();
       recognition.current = null;
@@ -93,24 +100,69 @@ export function useVoice() {
     [],
   );
 
+  const audio = () => (player.current ??= new Audio());
+
   /** Some phones only allow sound that starts from a tap, so call this inside one. */
   function prime() {
-    if (canSpeak && !mutedRef.current && !window.speechSynthesis.speaking) {
-      window.speechSynthesis.speak(new SpeechSynthesisUtterance(""));
-    }
+    const a = audio();
+    if (mutedRef.current || !a.paused) return;
+    a.onended = null;
+    a.src = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=";
+    a.play().catch(() => {});
   }
 
+  /** Speaks in Ollie's natural voice, or the device's own voice if that can't be fetched. */
   function speak(text: string) {
     quiet();
     setProblem(null);
     setBlocked(false);
-    if (!canSpeak || mutedRef.current) return;
+    const words = speakable(text).slice(0, 900);
+    if (!canSpeak || mutedRef.current || !words) return;
+    // Counts as speaking straight away, so the mic doesn't open before the sound starts.
+    setSpeaking(true);
+    const turn = saying.current;
+    void playNatural(words, turn).catch((error: unknown) => {
+      if (turn !== saying.current) return;
+      // The browser held the sound back until the page is touched.
+      if (error instanceof DOMException && error.name === "NotAllowedError") {
+        setSpeaking(false);
+        setBlocked(true);
+        setProblem("Tap me to hear my voice.");
+      } else speakOnDevice(words);
+    });
+  }
+
+  async function playNatural(words: string, turn: number) {
+    let url = sounds.current.get(words);
+    if (!url) {
+      const res = await fetch(speakEndpoint, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", ...(await authHeaders()) },
+        body: JSON.stringify({ text: words }),
+        signal: AbortSignal.timeout(12_000),
+      });
+      if (!res.ok) throw new Error(`speech request failed: ${res.status}`);
+      url = URL.createObjectURL(await res.blob());
+      // Repeats, such as the greeting, are not paid for twice.
+      sounds.current.set(words, url);
+    }
+    if (turn !== saying.current) return;
+    const a = audio();
+    a.onended = () => setSpeaking(false);
+    a.src = url;
+    await a.play();
+  }
+
+  function speakOnDevice(words: string) {
+    if (!("speechSynthesis" in window)) return setSpeaking(false);
     // One sentence at a time: some browsers cut off long speech.
-    const sentences = speakable(text).match(/[^.!?]+[.!?]*/g) ?? [];
+    const sentences = words.match(/[^.!?]+[.!?]*/g) ?? [];
     queue.current = sentences.map((sentence, i) => {
       const u = new SpeechSynthesisUtterance(sentence.trim());
       u.lang = language();
-      u.pitch = 1.2;
+      u.voice = naturalVoice(u.lang) ?? null;
+      u.pitch = 1.05;
+      u.rate = 0.95;
       u.onstart = () => clearTimeout(startCheck.current);
       if (i === sentences.length - 1)
         u.onend = () => {
@@ -143,9 +195,6 @@ export function useVoice() {
     mutedRef.current = next;
     setMuted(next);
     if (next) quiet();
-    try {
-      localStorage.setItem(MUTE_KEY, next ? "1" : "0");
-    } catch {}
   }
 
   /**
@@ -182,7 +231,7 @@ export function useVoice() {
         e.error === "not-allowed" || e.error === "service-not-allowed"
           ? "Please allow the microphone so I can hear you."
           : e.error === "no-speech"
-            ? "I didn't hear anything. Tap the mic and try again."
+            ? "I didn't hear anything. Say it again."
             : "I couldn't hear you. You can type instead.",
       );
     };
