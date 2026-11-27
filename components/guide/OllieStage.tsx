@@ -10,6 +10,7 @@ import { CareerShowcase } from "./CareerShowcase";
 import { Confetti } from "./Confetti";
 import type { Trick } from "./tricks";
 import { MagicText } from "./MagicText";
+import { ModeBar } from "./ModeBar";
 import { hoot } from "./hoot";
 import { StandingOllie, type Mood } from "./Owl";
 
@@ -18,6 +19,13 @@ const SPOKEN_STATUS: Record<Mood, string> = {
   listening: "Ollie is listening",
   thinking: "Ollie is thinking",
   speaking: "Ollie is talking",
+};
+
+const STATUS_LABEL: Record<Mood, string> = {
+  idle: "😊 Ready",
+  listening: "👂 Listening…",
+  thinking: "💭 Thinking…",
+  speaking: "🗣️ Talking…",
 };
 
 // The soft light around Ollie changes colour with what he is doing.
@@ -50,8 +58,6 @@ const MIDDLE = [
   [42, 57],
   [59, 56],
 ];
-// While showing things he stays on one side, so he never covers them.
-const HEIGHTS = [52, 38, 66];
 const FLY_EVERY = 7500;
 
 const SPARKLES = ["left-[24%] top-[10%]", "right-[25%] top-[12%]", "left-[27%] top-[86%]", "right-[28%] top-[84%]"];
@@ -114,8 +120,8 @@ export function OllieStage({
     const timer = setInterval(() => setHop((h) => h + 1), FLY_EVERY);
     return () => clearInterval(timer);
   }, []);
-  const onRight = showing && turnNumber % 2 === 1;
-  const [x, y] = showing ? [onRight ? 88 : 12, HEIGHTS[hop % HEIGHTS.length]] : MIDDLE[hop % MIDDLE.length];
+  // While showing things he keeps one place on the left, so the screen stays tidy.
+  const [x, y] = showing ? [12, 50] : MIDDLE[hop % MIDDLE.length];
   // While the place he last landed differs from where he should be, he is flying.
   const place = `${x}-${y}`;
   const [landed, setLanded] = useState("50-50");
@@ -127,7 +133,7 @@ export function OllieStage({
   }, [mood]);
   useEffect(() => {
     if (showing && !quietNow.current) hoot();
-  }, [showing, onRight]);
+  }, [showing]);
   const board = useRef<HTMLDivElement>(null);
   const map = useRef<HTMLElement>(null);
   const reply = turn?.bot;
@@ -182,34 +188,31 @@ export function OllieStage({
         </div>
       ))}
 
-      <button
-        onClick={(e) => {
-          e.stopPropagation();
-          onType();
-        }}
-        aria-label="Type instead"
-        title="Type instead"
-        className="absolute top-4 right-4 z-30 grid size-12 place-items-center rounded-full bg-white/70 text-2xl opacity-70 shadow-sm hover:opacity-100 focus-visible:outline-4 focus-visible:outline-sky-400"
+      {/* One tidy bar: how to chat in the middle, version on the right */}
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="absolute inset-x-0 top-0 z-30 flex cursor-auto items-center justify-between gap-2 px-3 py-3"
       >
-        ⌨️
-      </button>
-
-      <button
-        onClick={(e) => {
-          e.stopPropagation();
-          onSwitch();
-        }}
-        className="absolute top-4 right-20 z-30 flex h-12 items-center gap-2 rounded-full bg-white/80 px-4 text-base font-extrabold text-violet-800 shadow-sm hover:bg-white focus-visible:outline-4 focus-visible:outline-sky-400"
-      >
-        <span aria-hidden>⇄</span> Switch version
-      </button>
+        <span className="hidden w-48 text-lg font-black text-violet-900 sm:block">🦉 Ollie</span>
+        <ModeBar mode="talk" onChange={onType} />
+        <div className="flex w-auto justify-end sm:w-48">
+          <button
+            onClick={onSwitch}
+            className="flex items-center gap-2 rounded-full border-2 border-violet-200 bg-white px-4 py-2 text-base font-extrabold text-violet-800 shadow-sm hover:bg-violet-100 focus-visible:outline-4 focus-visible:outline-sky-400"
+          >
+            <span aria-hidden>⇄</span>
+            <span className="hidden sm:inline">Switch version</span>
+            <span className="sr-only sm:hidden">Switch version</span>
+          </button>
+        </div>
+      </div>
 
       {/* Ollie: big around the middle, or off to one side (the top on phones) while he shows things. */}
       <div
-        style={{ "--x": `${x}%`, "--y": `${y}%`, "--phone-x": onRight ? "50%" : "3.5rem" } as CSSProperties}
+        style={{ "--x": `${x}%`, "--y": `${y}%` } as CSSProperties}
         className={`absolute z-10 -translate-x-1/2 -translate-y-1/2 transition-all duration-[1400ms] ease-in-out ${
           showing
-            ? "top-16 left-[var(--phone-x)] w-20 lg:top-[var(--y)] lg:left-[var(--x)] lg:w-[min(21vw,17rem)]"
+            ? "top-28 left-14 w-20 lg:top-[var(--y)] lg:left-[var(--x)] lg:w-[min(20vw,16rem)]"
             : "top-[var(--y)] left-[var(--x)] w-[min(78vw,44dvh)]"
         }`}
       >
@@ -271,6 +274,15 @@ export function OllieStage({
           </button>
         </div>
 
+        {showing && (
+          <p
+            aria-hidden
+            className="mx-auto hidden w-fit rounded-full bg-white px-4 py-1 text-base font-extrabold text-violet-800 shadow-sm lg:block"
+          >
+            {STATUS_LABEL[mood]}
+          </p>
+        )}
+
         {/* Sound waves while Ollie talks */}
         <div aria-hidden className={`items-end justify-center gap-2 ${showing ? "hidden h-12 lg:flex" : "flex h-12"}`}>
           {mood === "speaking" &&
@@ -291,9 +303,7 @@ export function OllieStage({
       {showing && (
         <div
           ref={board}
-          className={`absolute inset-x-0 top-32 bottom-16 overflow-y-auto px-4 lg:top-6 ${
-            onRight ? "lg:right-[24%] lg:left-6" : "lg:right-6 lg:left-[24%]"
-          }`}
+          className="absolute inset-x-0 top-40 bottom-14 overflow-y-auto px-4 lg:top-20 lg:right-6 lg:left-[24%]"
         >
           <div
             key={turnNumber}
@@ -303,7 +313,11 @@ export function OllieStage({
             {!reply?.say && locked && !building && (
               <p className="animate-pulse text-4xl font-black text-violet-700">✨ Let me think… ✨</p>
             )}
-            {reply?.say && <MagicText text={reply.say} className="text-2xl font-black text-violet-950 sm:text-3xl" />}
+            {reply?.say && (
+              <div className="rounded-3xl bg-white/90 p-5 shadow-md">
+                <MagicText text={reply.say} className="text-xl font-black text-violet-950 sm:text-2xl" />
+              </div>
+            )}
 
             {(reply?.steps?.length ?? 0) > 0 && (
               <ol className="space-y-3 text-left">
@@ -392,22 +406,24 @@ export function OllieStage({
               </section>
             )}
 
+            {/* What to answer next, always together at the end */}
             {reply?.question && !askGrade && (
-              <MagicText text={reply.question} className="text-2xl font-black text-violet-700" />
-            )}
-
-            {!locked && !askGrade && (reply?.choices?.length ?? 0) > 0 && (
-              <div className="flex flex-wrap justify-center gap-3">
-                {reply!.choices!.map((c, i) => (
-                  <button
-                    key={c}
-                    onClick={() => onSay(c)}
-                    className="animate-rise rounded-full border-2 border-violet-300 bg-white px-5 py-2 text-lg font-bold text-violet-800 shadow-sm transition hover:bg-violet-600 hover:text-white focus-visible:outline-4 focus-visible:outline-sky-400"
-                    style={{ animationDelay: `${0.4 + i * 0.15}s` }}
-                  >
-                    {c}
-                  </button>
-                ))}
+              <div className="space-y-4 rounded-3xl border-4 border-violet-300 bg-white p-5 shadow-md">
+                <MagicText text={reply.question} className="text-xl font-black text-violet-800 sm:text-2xl" />
+                {!locked && (reply.choices?.length ?? 0) > 0 && (
+                  <div className="flex flex-wrap justify-center gap-3">
+                    {reply.choices!.map((c, i) => (
+                      <button
+                        key={c}
+                        onClick={() => onSay(c)}
+                        className="animate-rise rounded-full border-2 border-violet-300 bg-violet-50 px-5 py-2 text-lg font-bold text-violet-800 transition hover:bg-violet-600 hover:text-white focus-visible:outline-4 focus-visible:outline-sky-400"
+                        style={{ animationDelay: `${0.4 + i * 0.15}s` }}
+                      >
+                        {c}
+                      </button>
+                    ))}
+                  </div>
+                )}
               </div>
             )}
 

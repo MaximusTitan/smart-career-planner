@@ -13,6 +13,7 @@ import type { Career, ChatTurn as Turn } from "@/lib/types";
 import { CareerShowcase } from "./CareerShowcase";
 import { GoalBar } from "./GoalBar";
 import { OllieStage } from "./OllieStage";
+import { ModeBar } from "./ModeBar";
 import type { Mood } from "./Owl";
 import { hoot } from "./hoot";
 import { askedTrick, TRICKS, type Trick } from "./tricks";
@@ -519,6 +520,7 @@ export function Guide({
     );
   }
 
+  const modeBar = <ModeBar mode="write" onChange={startTalking} />;
   // The home screen uses more of a wide window than the other pages.
   const wide = "relative left-1/2 w-[min(80rem,calc(100vw-2rem))] -translate-x-1/2";
 
@@ -526,6 +528,7 @@ export function Guide({
     return (
       <div className={`${wide} flex min-h-[calc(100dvh-10.5rem)] flex-col gap-4 lg:flex-row`}>
         <div className="mx-auto flex w-full max-w-2xl flex-1 flex-col items-center justify-center gap-8 text-center">
+          {modeBar}
           {goalBar}
           <h1 className="text-4xl font-black text-violet-950 sm:text-5xl">What do you want to become?</h1>
           {form(true)}
@@ -560,11 +563,12 @@ export function Guide({
     <div className={`${wide} flex h-[calc(100dvh-10.5rem)] min-h-96 flex-col gap-3 lg:flex-row lg:gap-6`}>
       <div className={`grid min-h-0 flex-1 grid-rows-1 gap-6 ${shown ? "lg:grid-cols-2" : "mx-auto w-full max-w-2xl"}`}>
         <section aria-label="Conversation" className="flex min-h-0 min-w-0 flex-col gap-3">
-          <div className="flex justify-end">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            {modeBar}
             <button
               onClick={restart}
               disabled={locked}
-              className="font-bold text-violet-700 hover:underline disabled:opacity-50"
+              className="rounded-full border-2 border-violet-200 bg-white px-4 py-2 text-base font-extrabold text-violet-800 hover:bg-violet-100 disabled:opacity-50"
             >
               {confirmRestart ? "Tap again to clear this chat" : "↺ Start over"}
             </button>
@@ -572,7 +576,10 @@ export function Guide({
 
           {goalBar}
 
-          <div ref={list} className="relative min-h-0 flex-1 space-y-5 overflow-y-auto px-1">
+          <div
+            ref={list}
+            className="relative min-h-0 flex-1 space-y-5 overflow-y-auto rounded-3xl border-2 border-violet-100 bg-white p-4 shadow-sm"
+          >
             {turns.map((t, i) => {
               const last = i === turns.length - 1;
               return (
