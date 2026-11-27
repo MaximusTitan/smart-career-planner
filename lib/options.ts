@@ -244,3 +244,12 @@ export const EMPTY_PROFILE: Profile = {
   otherLove: "",
   otherGoodAt: "",
 };
+
+/** Whole years since a date of birth written YYYY-MM-DD, or undefined if there isn't one. */
+export function ageFrom(birthday: string | undefined, today = new Date()): number | undefined {
+  const [y, m, d] = (birthday ?? "").split("-").map(Number);
+  if (!y || !m || !d) return undefined;
+  const hadBirthday = today.getMonth() + 1 > m || (today.getMonth() + 1 === m && today.getDate() >= d);
+  const age = today.getFullYear() - y - (hadBirthday ? 0 : 1);
+  return age >= 3 && age <= 100 ? age : undefined;
+}

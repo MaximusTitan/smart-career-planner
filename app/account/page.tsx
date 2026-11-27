@@ -112,6 +112,10 @@ function AccountForm() {
             />
           </label>
 
+          <p className="rounded-2xl bg-violet-50 p-3 text-base font-semibold text-violet-900">
+            🦉 Ollie uses your age, city, dream job and About me to give you better ideas. To make him forget something,
+            empty the box and save.
+          </p>
           <p className="text-base font-semibold text-slate-600">
             Please don&apos;t write your home address or phone number.
           </p>

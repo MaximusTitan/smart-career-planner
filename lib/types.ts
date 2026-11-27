@@ -58,7 +58,7 @@ export type ChatMessage = { role: "user" | "assistant"; content: string };
 /** The two ways to use the app: the conversation engine, or the original quiz and steps. */
 export type Version = "new" | "classic";
 
-/** Extra details a student chooses to keep on their account. They are never sent to the AI. */
+/** Extra details a student chooses to keep on their account. Ollie uses them, with age in place of the birthday. */
 export type Account = { birthday: string; city: string; dream: string; about: string };
 
 /** Everything one person's account remembers. Saved to Supabase. */

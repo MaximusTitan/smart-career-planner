@@ -7,9 +7,9 @@ import { Roadmap } from "@/components/Roadmap";
 import { Button } from "@/components/ui";
 import { authHeaders } from "@/lib/auth-headers";
 import type { GuidePreview, GuideTurn } from "@/lib/guide";
-import { GRADES } from "@/lib/options";
+import { ageFrom, GRADES, profileLabels } from "@/lib/options";
 import { useStore } from "@/lib/store";
-import type { Career, ChatTurn as Turn } from "@/lib/types";
+import type { Account, Career, ChatTurn as Turn, Profile } from "@/lib/types";
 import { CareerShowcase } from "./CareerShowcase";
 import { GoalBar } from "./GoalBar";
 import { OllieStage } from "./OllieStage";
@@ -37,6 +37,20 @@ function heardGrade(words: string) {
     if (index >= 0) return index + 1;
   }
   return null;
+}
+
+/** Everything the student has saved that helps Ollie. The date of birth itself stays behind: only the age goes. */
+function savedDetails(profile: Profile, account: Account | undefined, jobs: string[]) {
+  return {
+    age: ageFrom(account?.birthday),
+    city: account?.city.trim().slice(0, 40) || undefined,
+    dream: account?.dream.trim().slice(0, 60) || undefined,
+    about: account?.about.trim().slice(0, 300) || undefined,
+    likes: profileLabels(profile)
+      .slice(0, 30)
+      .map((l) => l.slice(0, 60)),
+    jobs: jobs.slice(-20).map((j) => j.slice(0, 80)),
+  };
 }
 
 /** What the bot needs to know about the goal to guide the next mission. */
@@ -87,6 +101,9 @@ export function Guide({
     updateProfile,
     select,
     chooseVersion,
+    account,
+    careers: matches,
+    savedIds,
   } = useStore();
   // Mounts only once saved progress has loaded, so the earlier conversation is picked up here.
   const [turns, setTurns] = useState<Turn[]>(() => guide ?? []);
@@ -286,6 +303,11 @@ export function Guide({
           turns: forServer(history),
           name: profile.name.slice(0, 30),
           grade: now.grade ?? profile.grade,
+          saved: savedDetails(
+            profile,
+            account,
+            matches.filter((c) => savedIds.includes(c.id)).map((c) => c.title),
+          ),
           goal: goalContext(now.goal ?? goal, now.done ?? doneMissions),
         }),
       });
