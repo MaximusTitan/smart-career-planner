@@ -138,7 +138,24 @@ input:-webkit-autofill:focus {
 }
 
 .owl-jaw {
-  animation: owl-jaw 0.28s ease-in-out infinite alternate;
+  transform-origin: top;
+  animation: owl-jaw 0.24s ease-in-out infinite alternate;
+}
+
+/* The bells on the joker hat sway. */
+.owl-jingle {
+  transform-box: fill-box;
+  transform-origin: bottom;
+  animation: owl-jingle 2.2s ease-in-out infinite alternate;
+}
+
+@keyframes owl-jingle {
+  from {
+    transform: rotate(-4deg);
+  }
+  to {
+    transform: rotate(5deg);
+  }
 }
 
 .owl-flap {
@@ -163,13 +180,13 @@ input:-webkit-autofill:focus {
   }
   44%,
   90.5% {
-    transform: translateY(54px);
+    transform: translateY(var(--shut));
   }
 }
 
 @keyframes owl-jaw {
   to {
-    transform: translateY(6px);
+    transform: scaleY(1.3);
   }
 }
 
