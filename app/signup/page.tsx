@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AccountsOff, Field, FormError } from "@/components/AuthForm";
+import { AuthCard, AuthScene, AuthSwitch } from "@/components/AuthScene";
 import { Ollie } from "@/components/Ollie";
 import { Button, Card } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
@@ -44,17 +45,7 @@ export default function SignUp() {
   }
 
   return (
-    <div className="mx-auto max-w-xl space-y-5">
-      <div className="flex items-center gap-4">
-        <Ollie size={80} />
-        <div>
-          <h1 className="text-3xl font-black text-violet-950">Create your account</h1>
-          <p className="text-lg font-semibold text-slate-600">
-            Younger than 13? Ask a grown-up to help you sign up.
-          </p>
-        </div>
-      </div>
-
+    <AuthScene title="Let's get started! 🎉" text="Younger than 13? Ask a grown-up to help you sign up.">
       {!available ? (
         <AccountsOff />
       ) : status === "user" ? (
@@ -63,10 +54,11 @@ export default function SignUp() {
           <Button onClick={() => router.push("/")}>Go to the app</Button>
         </Card>
       ) : (
-        <Card>
+        <AuthCard>
           <form onSubmit={submit} className="space-y-4">
             <Field
               label="What should I call you?"
+              icon="😊"
               value={name}
               onChange={(e) => setName(e.target.value)}
               autoComplete="given-name"
@@ -76,6 +68,7 @@ export default function SignUp() {
             />
             <Field
               label="Email"
+              icon="📧"
               type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
@@ -84,6 +77,7 @@ export default function SignUp() {
             />
             <Field
               label="Password"
+              icon="🔒"
               type="password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
@@ -93,19 +87,19 @@ export default function SignUp() {
               required
             />
             {error && <FormError>{error}</FormError>}
-            <Button type="submit" disabled={busy} className="w-full">
-              {busy ? "Creating…" : "Create my account"}
+            <Button type="submit" disabled={busy} className="w-full !py-4 text-xl">
+              {busy ? "Creating…" : "Create my account 🚀"}
             </Button>
           </form>
-        </Card>
+        </AuthCard>
       )}
 
-      <p className="text-center text-lg font-semibold">
+      <AuthSwitch>
         Already have an account?{" "}
         <Link href="/login" className="font-extrabold text-violet-700 underline">
           Sign in
         </Link>
-      </p>
-    </div>
+      </AuthSwitch>
+    </AuthScene>
   );
 }

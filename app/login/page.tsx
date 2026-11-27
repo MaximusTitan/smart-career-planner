@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AccountsOff, Field, FormError } from "@/components/AuthForm";
-import { Ollie } from "@/components/Ollie";
+import { AuthCard, AuthScene, AuthSwitch } from "@/components/AuthScene";
 import { Button, Card } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
 
@@ -27,15 +27,7 @@ export default function Login() {
   }
 
   return (
-    <div className="mx-auto max-w-xl space-y-5">
-      <div className="flex items-center gap-4">
-        <Ollie size={80} />
-        <div>
-          <h1 className="text-3xl font-black text-violet-950">Welcome back!</h1>
-          <p className="text-lg font-semibold text-slate-600">Sign in to find what you could become.</p>
-        </div>
-      </div>
-
+    <AuthScene title="Welcome back! 👋" text="Sign in to find what you could become.">
       {!available ? (
         <AccountsOff />
       ) : status === "user" ? (
@@ -44,10 +36,11 @@ export default function Login() {
           <Button onClick={() => router.push("/")}>Go to the app</Button>
         </Card>
       ) : (
-        <Card>
+        <AuthCard>
           <form onSubmit={submit} className="space-y-4">
             <Field
               label="Email"
+              icon="📧"
               type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
@@ -56,6 +49,7 @@ export default function Login() {
             />
             <Field
               label="Password"
+              icon="🔒"
               type="password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
@@ -63,19 +57,19 @@ export default function Login() {
               required
             />
             {error && <FormError>{error}</FormError>}
-            <Button type="submit" disabled={busy} className="w-full">
-              {busy ? "Signing in…" : "Sign in"}
+            <Button type="submit" disabled={busy} className="w-full !py-4 text-xl">
+              {busy ? "Signing in…" : "Sign in 🚀"}
             </Button>
           </form>
-        </Card>
+        </AuthCard>
       )}
 
-      <p className="text-center text-lg font-semibold">
+      <AuthSwitch>
         New here?{" "}
         <Link href="/signup" className="font-extrabold text-violet-700 underline">
           Sign up
         </Link>
-      </p>
-    </div>
+      </AuthSwitch>
+    </AuthScene>
   );
 }
