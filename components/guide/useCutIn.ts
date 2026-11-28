@@ -9,6 +9,12 @@ const LEARN = 600;
 const SPEECH = 300;
 const QUIETEST = 0.045;
 
+// Phones and tablets give the microphone to one listener at a time, so opening it here as well can stop
+// Ollie hearing the words. Students there interrupt by speaking or with the Stop button.
+const oneMicOnly = () =>
+  /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) ||
+  (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+
 /**
  * Notices a student talking over Ollie by how loud the microphone gets. The browser's echo
  * cancelling removes most of Ollie's own voice, which words alone can't always tell apart.
@@ -20,7 +26,7 @@ export function useCutIn(active: boolean, onCutIn: () => void) {
   });
 
   useEffect(() => {
-    if (!active || !navigator.mediaDevices?.getUserMedia) return;
+    if (!active || oneMicOnly() || !navigator.mediaDevices?.getUserMedia) return;
     let over = false;
     let stream: MediaStream | undefined;
     let sound: AudioContext | undefined;

@@ -154,6 +154,8 @@ export function Guide({
     });
   // Silent turns in a row. Ollie waits through a few before he stops listening.
   const misses = useRef(0);
+  // He listened and caught nothing, perhaps because the voice was too soft to reach him.
+  const [faint, setFaint] = useState(false);
   // Something said while the last answer was still arriving, sent as soon as it has.
   const waitingWords = useRef<string | null>(null);
 
@@ -175,6 +177,7 @@ export function Guide({
     setInput("");
     setFailed(false);
     setChoosing(false);
+    setFaint(false);
     misses.current = 0;
     writingRef.current = false;
     setWriting(false);
@@ -242,6 +245,7 @@ export function Guide({
   /** Acts on something said aloud: picking talk or write, or an answer for the chat. */
   function hear(text: string) {
     misses.current = 0;
+    setFaint(false);
     const words = text
       .trim()
       .toLowerCase()
@@ -294,7 +298,9 @@ export function Guide({
         (text) => hear(text),
         (broken) => {
           misses.current += 1;
-          if (broken || misses.current >= 3) setTalking(false);
+          setFaint(!broken);
+          // Plenty of chances, for students who need time to think or to speak up.
+          if (broken || misses.current >= 6) setTalking(false);
         },
       );
   });
@@ -547,7 +553,14 @@ export function Guide({
       ? "👆 Tap to hear me"
       : !voice.canListen
         ? "⌨️ Start typing to talk to me"
-        : (voice.problem ?? (stuck ? "👆 Tap me to try again" : idle ? "👆 Tap me to talk" : null));
+        : (voice.problem ??
+          (stuck
+            ? "👆 Tap me to try again"
+            : idle
+              ? "👆 Tap me to talk"
+              : faint && voice.listening
+                ? "🔊 I can't hear you yet. Come closer to the microphone."
+                : null));
 
     return (
       <OllieStage

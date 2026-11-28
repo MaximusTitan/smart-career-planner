@@ -27,6 +27,20 @@ function recognitionClass(): (new () => Recognition) | undefined {
 const START_WAIT = 15000;
 const PAUSE_WAIT = 2000;
 const LONGEST = 90000;
+// A one-word answer needs less of a gap, and a sentence left hanging needs more.
+const SHORT_WAIT = 1200;
+const THINKING_WAIT = 4000;
+const WHOLE_ANSWERS = new Set(["yes", "yeah", "yep", "no", "nope", "ok", "okay", "talk", "write", "type"]);
+const HANGING = new Set(
+  "a an and are as at because but er hmm i if in is like my of or so that the then to um uh want when with".split(" "),
+);
+
+/** How long to stay quiet before taking it that the student has finished, judging by what they said. */
+function pauseAfter(heard: string) {
+  const words = heard.toLowerCase().match(/[a-z']+/g) ?? [];
+  if (words.length === 1 && WHOLE_ANSWERS.has(words[0])) return SHORT_WAIT;
+  return HANGING.has(words[words.length - 1]) ? THINKING_WAIT : PAUSE_WAIT;
+}
 
 /** Indian English for students in India, whatever the browser's own setting, as it hears the accent better. */
 function language() {
@@ -273,9 +287,12 @@ export function useVoice(speakEndpoint = "/api/speak") {
     // Kept from earlier stretches, when the browser stops listening before the student has finished.
     let carried = "";
     let lastWordAt = 0;
+    let gap = PAUSE_WAIT;
     let timeUp = false;
     // Words at the start that were Ollie's voice, not the student's.
     let skip = 0;
+    // True while swapping to a clean session, once Ollie has finished.
+    let fresh = false;
     let cutIn = false;
     let waiting = false;
     let pause: ReturnType<typeof setTimeout>;
@@ -288,8 +305,10 @@ export function useVoice(speakEndpoint = "/api/speak") {
       clearTimeout(pause);
       pause = setTimeout(finish, ms);
     };
-    // A short tail after he stops, since the last of his words arrive a moment late.
-    const ollieAudible = () => talkingNow.current || Date.now() - quietSince.current < 900;
+    // The last of Ollie's words can arrive a moment after he stops. Only a longer run of nothing but
+    // his words counts as that, so a quick "yes" or "pilot" from the student is never thrown away.
+    const lateEcho = (words: string[]) =>
+      Date.now() - quietSince.current < 900 && words.length - skip >= 3 && cutInAt(words, spoken.current) === null;
     // The time limits start only once it is the student's turn.
     const startWaiting = () => {
       if (waiting) return;
@@ -298,8 +317,14 @@ export function useVoice(speakEndpoint = "/api/speak") {
       longest = setTimeout(finish, LONGEST);
     };
     const watch = setInterval(() => {
-      if (!talkingNow.current) startWaiting();
-    }, 400);
+      if (talkingNow.current) return;
+      startWaiting();
+      // He picked up Ollie's own voice: begin again clean, so it can't swallow the student's answer.
+      if (skip > 0 && !cutIn && !forced.current && !fresh) {
+        fresh = true;
+        r.abort();
+      }
+    }, 100);
     r.lang = language();
     // Keep listening through short pauses, so a student who stops to think isn't cut off.
     r.continuous = true;
@@ -312,7 +337,7 @@ export function useVoice(speakEndpoint = "/api/speak") {
         cutIn = true;
         skip = cutInAt(words, spoken.current) ?? skip;
         startWaiting();
-      } else if (!cutIn && ollieAudible()) {
+      } else if (!cutIn && talkingNow.current) {
         const start = cutInAt(words, spoken.current);
         if (start === null) {
           skip = words.length;
@@ -324,13 +349,17 @@ export function useVoice(speakEndpoint = "/api/speak") {
         quiet();
         talkingNow.current = false;
         startWaiting();
+      } else if (!cutIn && lateEcho(words)) {
+        skip = words.length;
+        return;
       }
       const mine = words.slice(skip);
       const stoppingOnly = cutIn && !carried && onlyStopping(mine);
       heard = stoppingOnly ? "" : [carried, ...mine].filter(Boolean).join(" ");
       lastWordAt = Date.now();
+      gap = pauseAfter(heard);
       startWaiting();
-      stopAfter(PAUSE_WAIT);
+      stopAfter(gap);
     };
     r.onerror = (e) => {
       if (e.error === "aborted") return;
@@ -344,8 +373,18 @@ export function useVoice(speakEndpoint = "/api/speak") {
       );
     };
     r.onend = () => {
+      if (fresh && recognition.current === r) {
+        fresh = false;
+        skip = 0;
+        heard = "";
+        quietSince.current = 0;
+        try {
+          r.start();
+          return;
+        } catch {}
+      }
       // Some browsers end after a few quiet seconds. Until the full pause has passed, carry on listening.
-      const stillPausing = heard && !timeUp && !broken && Date.now() - lastWordAt < PAUSE_WAIT;
+      const stillPausing = heard && !timeUp && !broken && Date.now() - lastWordAt < gap;
       if (stillPausing && recognition.current === r) {
         carried = heard;
         skip = 0;
