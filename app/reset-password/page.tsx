@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useLayoutEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AccountsOff, Field, FormError } from "@/components/AuthForm";
@@ -17,6 +17,17 @@ export default function ResetPassword() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState(false);
+
+  // This page stays in memory after you leave it, so clear what was typed: the next person
+  // at a shared computer must never find it.
+  useLayoutEffect(
+    () => () => {
+      setPassword("");
+      setError(null);
+      setSaved(false);
+    },
+    [],
+  );
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();

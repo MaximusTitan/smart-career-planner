@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useLayoutEffect, useState } from "react";
 import Link from "next/link";
 import { AccountsOff, Field, FormError } from "@/components/AuthForm";
 import { AuthCard, AuthScene, AuthSwitch } from "@/components/AuthScene";
@@ -13,6 +13,17 @@ export default function ForgotPassword() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState(false);
+
+  // This page stays in memory after you leave it, so clear what was typed: the next person
+  // at a shared computer must never find it.
+  useLayoutEffect(
+    () => () => {
+      setEmail("");
+      setError(null);
+      setSent(false);
+    },
+    [],
+  );
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();

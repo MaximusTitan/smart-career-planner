@@ -162,7 +162,9 @@ function AccountMenu() {
         <button
           onClick={async () => {
             await signOut();
-            router.push("/login");
+            // A full reload empties every page kept in memory, so nothing is left for the next person.
+            // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+            window.location.assign("/login");
           }}
           className={bubble}
         >

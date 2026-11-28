@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState, type ComponentProps } from "react";
+import { useId, useLayoutEffect, useState, type ComponentProps } from "react";
 
 export function Field({
   label,
@@ -13,6 +13,8 @@ export function Field({
   // Younger students can check what they typed.
   const [shown, setShown] = useState(false);
   const password = type === "password";
+  // Leaving the page hides the password again.
+  useLayoutEffect(() => () => setShown(false), []);
 
   return (
     <div className="space-y-1">
