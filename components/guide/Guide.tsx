@@ -6,10 +6,12 @@ import { Ollie } from "@/components/Ollie";
 import { Roadmap } from "@/components/Roadmap";
 import { Button } from "@/components/ui";
 import { authHeaders } from "@/lib/auth-headers";
+import { askedLevel, asksForGame, LEVEL_IDS } from "@/lib/game-words";
 import type { GuidePreview, GuideTurn } from "@/lib/guide";
 import { ageFrom, GRADES, profileLabels } from "@/lib/options";
 import { useStore } from "@/lib/store";
 import type { Account, Career, ChatTurn as Turn, Profile } from "@/lib/types";
+import { CareerGame } from "./CareerGame";
 import { CareerShowcase } from "./CareerShowcase";
 import { GoalBar } from "./GoalBar";
 import { OllieStage } from "./OllieStage";
@@ -18,6 +20,7 @@ import { WritingSky } from "./WritingSky";
 import type { Mood } from "./Owl";
 import { hoot } from "./hoot";
 import { askedTrick, TRICKS, type Trick } from "./tricks";
+import { useBoostedMic } from "./useBoostedMic";
 import { useCutIn } from "./useCutIn";
 import { useVoice } from "./useVoice";
 
@@ -80,6 +83,28 @@ function goalContext(goal: Career | undefined, done: string[]) {
   };
 }
 
+/**
+ * The game a reply should show. The student's own words decide the level, so asking for harder
+ * always gets harder, whatever the reply says.
+ */
+function gameFor(words: string, reply: Partial<GuideTurn>, earlier: Turn[], goal?: Career) {
+  const last = [...earlier].reverse().find((t) => t.bot?.game)?.bot?.game;
+  const level = askedLevel(words, last?.level);
+  const wantsGame = asksForGame(words);
+  const wantsChange = last && level && /\b(harder|hardest|easier|easiest|boring|bored|too (easy|hard))\b/i.test(words);
+  const career = reply.game?.career || last?.career || reply.preview?.title || goal?.title;
+  if (!career || !(reply.game || wantsGame || wantsChange)) return null;
+  const replied = LEVEL_IDS.find((l) => l === reply.game?.level);
+  return { career, level: level ?? replied ?? last?.level ?? "medium" };
+}
+
+/** Where the last finished sentence ends in a reply that is still being written, or 0 if none has. */
+function sentenceEnd(text: string) {
+  const ends = [...text.matchAll(/[.!?]+(?=\s)/g)];
+  const last = ends[ends.length - 1];
+  return last ? last.index + last[0].length : 0;
+}
+
 /** Keeps what the server needs to remember about each past turn. */
 function forServer(turns: Turn[]) {
   return turns.slice(-60).map((t) => ({
@@ -92,6 +117,7 @@ function forServer(turns: Turn[]) {
         options: (t.bot.options ?? []).slice(0, 4).map((o) => o.title.slice(0, 80)),
         preview: t.bot.preview?.title.slice(0, 80) ?? null,
         roadmap: t.plan?.title.slice(0, 80) ?? null,
+        game: t.bot.game ? `${t.bot.game.career.slice(0, 80)} (${t.bot.game.level})` : null,
       },
     }),
   }));
@@ -101,10 +127,12 @@ export function Guide({
   endpoint = "/api/guide",
   goalEndpoint = "/api/goal",
   speakEndpoint,
+  quizEndpoint,
 }: {
   endpoint?: string;
   goalEndpoint?: string;
   speakEndpoint?: string;
+  quizEndpoint?: string;
 }) {
   const {
     profile,
@@ -135,9 +163,9 @@ export function Guide({
   const list = useRef<HTMLDivElement>(null);
   const latest = useRef<HTMLDivElement>(null);
   const locked = busy || building !== null;
-  const voice = useVoice(speakEndpoint);
   // A spoken conversation: after each answer Ollie listens again, until stopped or nothing is heard.
   const [talking, setTalking] = useState(false);
+  const voice = useVoice(speakEndpoint, useBoostedMic(talking));
   // Until the student picks talking or writing, Ollie asks which they'd like.
   const [choosing, setChoosing] = useState(true);
   // Ollie alone fills the screen until the student chooses to type.
@@ -156,6 +184,8 @@ export function Guide({
   const misses = useRef(0);
   // He listened and caught nothing, perhaps because the voice was too soft to reach him.
   const [faint, setFaint] = useState(false);
+  // Set while a game is on screen, so spoken answers go to it.
+  const gameEars = useRef<((words: string) => boolean) | null>(null);
   // Something said while the last answer was still arriving, sent as soon as it has.
   const waitingWords = useRef<string | null>(null);
 
@@ -258,6 +288,8 @@ export function Guide({
       voice.speak("Hoo-hoo! Watch me!");
     } else if (SAYS_WRITE.test(words)) {
       startWriting();
+    } else if (!writingRef.current && !locked && gameEars.current?.(words)) {
+      return;
     } else if (needGrade) {
       const grade = heardGrade(words);
       if (grade) giveGrade(grade);
@@ -266,7 +298,7 @@ export function Guide({
       setChoosing(false);
       voice.speak(turns.length ? "Great, let's talk!" : "Great, let's talk! What do you want to become?");
     } else if (locked) {
-      waitingWords.current = text;
+      waitingWords.current = [waitingWords.current, text].filter(Boolean).join(" ");
     } else {
       send(text, { spoken: true });
     }
@@ -301,6 +333,8 @@ export function Guide({
       voice.listen(
         (text) => hearRef.current(text),
         (broken) => {
+          // A hard question can take a long think, so quiet doesn't count against a game.
+          if (!broken && gameEars.current) return;
           misses.current += 1;
           setFaint(!broken);
           // Plenty of chances, for students who need time to think or to speak up.
@@ -342,6 +376,8 @@ export function Guide({
       let text = "";
       let bot: Partial<GuideTurn> = {};
       let spokeEarly = false;
+      // How much of "say" Ollie has already been given to speak.
+      let voiced = 0;
       for (;;) {
         const { value, done } = await reader.read();
         if (done) break;
@@ -350,14 +386,21 @@ export function Guide({
         if (partial && typeof partial === "object") {
           bot = partial as Partial<GuideTurn>;
           answer(bot);
-          // Ollie starts on his first sentences as soon as they are complete, not after the whole reply.
-          if (!spokeEarly && bot.say && Object.keys(bot).length > 1 && !writingRef.current) {
-            spokeEarly = true;
-            voice.speak(bot.say);
+          // Ollie starts on each sentence as soon as it is complete, not after the whole reply.
+          if (bot.say && !writingRef.current) {
+            const end = Object.keys(bot).length > 1 ? bot.say.length : sentenceEnd(bot.say);
+            const part = bot.say.slice(voiced, end).trim();
+            if (part) {
+              voiced = end;
+              if (spokeEarly) voice.more(part);
+              else voice.speak(part);
+              spokeEarly = true;
+            }
           }
         }
       }
       if (!bot.question) throw new Error("guide reply was incomplete");
+      bot = { ...bot, game: gameFor(history[history.length - 1].user, bot, history.slice(0, -1), now.goal ?? goal) };
       // Only finished turns are saved, so coming back never restores half an answer.
       const finished = withReply(bot);
       saveGuide(finished);
@@ -365,10 +408,13 @@ export function Guide({
       const needsMap = Boolean(bot.roadmap || (bot.setGoal && bot.setGoal !== current));
       const grade = now.grade ?? profile.grade;
       // On the talking screen the job choices and the grade question have to be heard, not read.
-      const choices = !writing && bot.options?.length ? `${bot.options.map((o) => o.title).join(", ")}.` : "";
-      const gradeQuestion = !writing && needsMap && grade === null ? "First, which grade are you in?" : "";
+      const aloud = !writingRef.current;
+      const choices = aloud && bot.options?.length ? `${bot.options.map((o) => o.title).join(", ")}.` : "";
+      const gradeQuestion = aloud && needsMap && grade === null ? "First, which grade are you in?" : "";
       if (!writingRef.current) {
-        const rest = [...(bot.steps ?? []), choices, gradeQuestion || bot.question].filter(Boolean).join(" ");
+        // A game does its own asking.
+        const asking = bot.game ? "" : gradeQuestion || bot.question;
+        const rest = [...(bot.steps ?? []), bot.game ? "" : choices, asking].filter(Boolean).join(" ");
         if (spokeEarly) voice.more(rest);
         else voice.speak([bot.say, rest].filter(Boolean).join(" "));
       }
@@ -546,6 +592,23 @@ export function Guide({
     />
   );
 
+  // Only the newest game is on screen, under the reply that started it.
+  const gameTurn = turns.reduce((found, t, i) => (t.bot?.game && !(busy && i === turns.length - 1) ? i : found), -1);
+  const gameCard = (i: number, spoken: boolean) => {
+    const game = turns[i]?.bot?.game;
+    return game ? (
+      <CareerGame
+        key={`${i} ${game.career}`}
+        career={game.career}
+        startLevel={game.level}
+        grade={profile.grade}
+        endpoint={quizEndpoint}
+        voice={spoken ? { now: voice.speak, next: voice.more } : undefined}
+        earsRef={spoken ? gameEars : undefined}
+      />
+    ) : null;
+  };
+
   const mood: Mood = locked ? "thinking" : voice.speaking ? "speaking" : voice.listening ? "listening" : "idle";
   if (!writing) {
     const last = turns.length - 1;
@@ -580,6 +643,7 @@ export function Guide({
         done={doneMissions}
         askGrade={needGrade ? giveGrade : null}
         onType={startWriting}
+        game={gameTurn === last ? gameCard(last, true) : null}
         onInterrupt={() => {
           voice.cutOff();
           if (voice.canListen) setTalking(true);
@@ -816,7 +880,9 @@ export function Guide({
                               </ul>
                             )}
 
-                            {t.bot?.question && <p className="text-xl font-black text-violet-950">{t.bot.question}</p>}
+                            {t.bot?.question && !t.bot.game && (
+                              <p className="text-xl font-black text-violet-950">{t.bot.question}</p>
+                            )}
 
                             {last && !locked && (
                               <div className="flex flex-wrap gap-2">
@@ -834,6 +900,9 @@ export function Guide({
                           </div>
                         </div>
                       )}
+
+                      {/* Across the whole chat, so the answers have room on small screens. */}
+                      {i === gameTurn && gameCard(i, false)}
 
                       {/* On narrow screens the career appears right in the conversation. */}
                       {t.bot?.preview?.title && (

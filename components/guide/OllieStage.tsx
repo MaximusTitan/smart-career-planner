@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Roadmap } from "@/components/Roadmap";
 import { Button } from "@/components/ui";
 import type { GuidePreview } from "@/lib/guide";
@@ -87,7 +87,10 @@ export function OllieStage({
   onRetry,
   trick,
   onTrick,
+  game,
 }: {
+  /** The career game, when the latest reply started one. */
+  game: ReactNode;
   mood: Mood;
   /** True once the student has told Ollie something. */
   showing: boolean;
@@ -424,7 +427,9 @@ export function OllieStage({
             )}
 
             {/* What to answer next, always together at the end */}
-            {reply?.question && !askGrade && (
+            {game}
+
+            {reply?.question && !askGrade && !reply.game && (
               <div className="space-y-4 rounded-3xl border-4 border-violet-300 bg-white p-5 shadow-md">
                 <MagicText text={reply.question} className="text-xl font-black text-violet-800 sm:text-2xl" />
                 {!locked && (reply.choices?.length ?? 0) > 0 && (

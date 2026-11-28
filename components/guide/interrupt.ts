@@ -7,7 +7,7 @@
 const STOPPERS = new Set(["stop", "wait", "ollie", "hey", "pause", "hold", "excuse"]);
 
 // How the microphone may write Ollie's owl calls.
-const OWL_CALLS = ["hoo", "hoohoo", "hoot", "who", "woo"];
+const OWL_CALLS = ["hoo", "hoohoo", "hoot", "who", "woo", "ollie", "olly", "oli", "ali"];
 
 const plain = (word: string) => word.toLowerCase().replace(/[^\p{L}\p{N}']/gu, "");
 

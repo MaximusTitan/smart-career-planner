@@ -3,7 +3,7 @@
  * It is a starting point, not a limit: Ollie may suggest jobs that are not listed.
  * To add a job, type it into the field it belongs to, separated by commas.
  */
-const FIELDS: Record<string, string> = {
+export const FIELDS = {
   "Health and medicine":
     "Doctor, Surgeon, Nurse, Dentist, Pharmacist, Physiotherapist, Occupational Therapist, Speech Therapist, Radiographer, Paramedic, Midwife, Optometrist, Dietitian, Psychologist, Psychiatrist, Counsellor, Ayurveda Doctor, Medical Lab Technician, Prosthetics Maker, Public Health Officer, Epidemiologist, Hospital Manager",
   "Animals and nature":
@@ -51,7 +51,7 @@ const FIELDS: Record<string, string> = {
   "Environment and energy":
     "Environmental Scientist, Climate Scientist, Sustainability Consultant, Water Resource Specialist, Waste Management Expert, Wind Turbine Technician, Ecologist, Energy Auditor",
   "Beauty and style": "Hair Stylist, Cosmetologist, Fashion Stylist, Fashion Model, Perfume Maker, Image Consultant",
-};
+} satisfies Record<string, string>;
 
 export const JOB_COUNT = Object.values(FIELDS).reduce((n, jobs) => n + jobs.split(", ").length, 0);
 

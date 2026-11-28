@@ -11,7 +11,7 @@ const QUIETEST = 0.045;
 
 // Phones and tablets give the microphone to one listener at a time, so opening it here as well can stop
 // Ollie hearing the words. Students there interrupt by speaking or with the Stop button.
-const oneMicOnly = () =>
+export const oneMicOnly = () =>
   /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) ||
   (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
 
