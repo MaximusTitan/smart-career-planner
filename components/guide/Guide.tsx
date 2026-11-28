@@ -291,11 +291,15 @@ export function Guide({
     return () => clearTimeout(timer);
   }, [locked]);
 
+  // Listening often starts while a reply is still arriving, and ends later. The words must be handled
+  // as things stand then, or they are held back as if Ollie were still busy.
+  const hearRef = useRef(hear);
   const listenRef = useRef(() => {});
   useEffect(() => {
+    hearRef.current = hear;
     listenRef.current = () =>
       voice.listen(
-        (text) => hear(text),
+        (text) => hearRef.current(text),
         (broken) => {
           misses.current += 1;
           setFaint(!broken);
